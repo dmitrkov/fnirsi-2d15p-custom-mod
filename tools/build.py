@@ -8,6 +8,8 @@ MCU address `addr` and one of:
   {"find_crc32": "hex", "replace": "hex"} overwrite vendor data checked by CRC32 (not copied here)
   {"cave": true, "asm": "thumb asm"}      new code in the reserved cave (dead CJK glyphs)
   {"cave": true, "text": "ascii"}         NUL-terminated ASCII string in the cave
+  "reads_config": true                    reviewed code that only READS the config block 0x11000
+                                          (the save routine and the ROM flash API stay forbidden)
 Thumb is assembled with keystone and every instruction is round-tripped
 through capstone (keystone mis-encodes conditional wide branches).
 
@@ -47,6 +49,7 @@ class Patch:
     find: bytes | None
     cave: bool
     find_crc32: int | None = None
+    reads_config: bool = False
 
 
 def _hex(s):
@@ -107,7 +110,8 @@ def resolve(module):
         if find is not None and len(find) != len(new):
             raise BuildError(f'{name} 0x{addr:X}: find/replace length differ ({len(find)} vs {len(new)})')
         crc = int(p['find_crc32'], 16) if 'find_crc32' in p else None
-        out.append(Patch(name, p.get('note', ''), addr - DELTA, new, find, bool(p.get('cave')), crc))
+        out.append(Patch(name, p.get('note', ''), addr - DELTA, new, find, bool(p.get('cave')), crc,
+                         bool(p.get('reads_config'))))
     return out
 
 
@@ -134,7 +138,8 @@ def build(stock: bytes, modules) -> bytes:
             raise BuildError(f'{p.module} 0x{addr:X}: find mismatch '
                              f'(stock {stock[p.offset:p.offset + len(p.find)].hex()})')
         image[p.offset:p.offset + len(p.new)] = p.new
-    refs = flash_write_refs(stock, bytes(image))
+    read_ok = [range(p.offset + DELTA, p.offset + DELTA + len(p.new)) for p in patches if p.reads_config]
+    refs = flash_write_refs(stock, bytes(image), config_read_ok=read_ok)
     if refs:
         raise BuildError('new references to the config flash writer:\n' + '\n'.join(refs))
     return bytes(image)

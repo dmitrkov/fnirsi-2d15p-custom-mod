@@ -1,0 +1,19 @@
+{
+  "name": "cfg-dump",
+  "description": "Read-only backup of the config block (settings + calibration, flash 0x11000, 4 KB) over the USB serial port. Query 'CFG?NN' (NN = 00..FF, upper-case hex, no CR/LF) returns 'CFG,NN,<32 hex>,<sum8>' = 16 bytes of chunk NN. Any other unknown command still gets the stock 'ERR'. Only reads flash; writes only the stock reply buffer on the task stack. Host: tools/host/cfg_dump.py.",
+  "patches": [
+    {
+      "note": "unknown-command reply 0x444D2 'movw r0,#0x5245' (start of \"ERR\") -> b.w cfg_query",
+      "addr": "0x444D2",
+      "find": "45 f2 45 20",
+      "asm": "b.w #0x66b00"
+    },
+    {
+      "note": "cfg_query @0x66B00: r8 = NUL-terminated command (stock line buffer). Keeps r4, sb, sl, fp (task state); r5-r7, ip, lr are reloaded by the stock reply path 0x447B6. Exits like stock: r0 = reply length, reply at [sp+0xC], r8 = 0, b.w 0x447B6",
+      "addr": "0x66B00",
+      "cave": true,
+      "reads_config": true,
+      "asm": "ldrb.w r0, [r8]; cmp r0, #0x43; bne err; ldrb.w r0, [r8, #1]; cmp r0, #0x46; bne err; ldrb.w r0, [r8, #2]; cmp r0, #0x47; bne err; ldrb.w r0, [r8, #3]; cmp r0, #0x3f; bne err; ldrb.w r0, [r8, #6]; cmp r0, #0; bne err; ldrb.w r0, [r8, #4]; bl hexval; cmp r0, #15; bhi err; lsls r5, r0, #4; ldrb.w r0, [r8, #5]; bl hexval; cmp r0, #15; bhi err; orrs r5, r0; add r6, sp, #0xc; movs r0, #0x43; strb r0, [r6]; movs r0, #0x46; strb r0, [r6, #1]; movs r0, #0x47; strb r0, [r6, #2]; movs r0, #0x2c; strb r0, [r6, #3]; mov r0, r5; adds r1, r6, #4; bl hex2; movs r0, #0x2c; strb r0, [r6, #6]; movw r2, #0x1000; movt r2, #0x1; add.w r2, r2, r5, lsl #4; adds r1, r6, #7; movs r3, #0; movs r7, #16; loop: ldrb r0, [r2], #1; add r3, r0; bl hex2; subs r7, #1; bne loop; movs r0, #0x2c; strb r0, [r1]; adds r1, #1; uxtb r0, r3; bl hex2; movs r0, #42; mov.w r8, #0; b.w #0x447b6; err: movw r0, #0x5245; movt r0, #0x52; str r0, [sp, #0xc]; movs r0, #3; mov.w r8, #0; b.w #0x447b6; hexval: subs r0, #0x30; cmp r0, #9; bls hv_ok; subs r0, #7; cmp r0, #10; blo hv_bad; cmp r0, #15; bls hv_ok; hv_bad: movs r0, #0xff; hv_ok: bx lr; hex2: lsr.w ip, r0, #4; and ip, ip, #15; add.w ip, ip, #0x30; cmp.w ip, #0x39; bls h1; add.w ip, ip, #7; h1: strb.w ip, [r1]; and ip, r0, #15; add.w ip, ip, #0x30; cmp.w ip, #0x39; bls h2; add.w ip, ip, #7; h2: strb.w ip, [r1, #1]; adds r1, #2; bx lr"
+    }
+  ]
+}

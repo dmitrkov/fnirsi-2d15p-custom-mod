@@ -50,3 +50,13 @@ def test_reports_rom_flash_api_constant(stock):
 def test_reports_config_block_address(stock):
     patched = with_bytes(stock, CAVE, thumb('movw r0, #0x1004; movt r0, #0x1', CAVE))
     assert any('config block' in r for r in flash_write_refs(stock, patched))
+
+
+def test_config_block_address_allowed_in_a_read_only_range(stock):
+    patched = with_bytes(stock, CAVE, thumb('movw r0, #0x1004; movt r0, #0x1', CAVE))
+    assert flash_write_refs(stock, patched, config_read_ok=[range(CAVE, CAVE + 8)]) == []
+
+
+def test_read_only_range_still_forbids_the_save_routine(stock):
+    patched = with_bytes(stock, CAVE, thumb('bl #0x31df0', CAVE))
+    assert any('0x31DF0' in r for r in flash_write_refs(stock, patched, config_read_ok=[range(CAVE, CAVE + 8)]))

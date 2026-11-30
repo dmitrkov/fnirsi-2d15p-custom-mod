@@ -60,10 +60,13 @@ def _code_refs(blob, addr, md):
         for imm in imms:
             what = _forbidden(imm)
             if what:
-                yield f'0x{ins.address:06X} {ins.mnemonic} {ins.op_str}: {what}'
+                yield ins.address, f'0x{ins.address:06X} {ins.mnemonic} {ins.op_str}: {what}'
 
 
-def flash_write_refs(stock: bytes, patched: bytes) -> list[str]:
+def flash_write_refs(stock: bytes, patched: bytes, config_read_ok=()) -> list[str]:
+    """config_read_ok: MCU address ranges of reviewed code that only READS the
+    config block; references to the block itself are allowed there (never the
+    save routine or the ROM flash API)."""
     md = Cs(CS_ARCH_ARM, CS_MODE_THUMB | CS_MODE_MCLASS)
     md.detail = True
     md.skipdata = True
@@ -73,8 +76,9 @@ def flash_write_refs(stock: bytes, patched: bytes) -> list[str]:
         for off in range(lo & ~3, hi - 3, 4):
             what = _forbidden(struct.unpack_from('<I', patched, off)[0])
             if what:
-                found.append(f'0x{off + DELTA:06X} word: {what}')
-    return sorted(set(found))
+                found.append((off + DELTA, f'0x{off + DELTA:06X} word: {what}'))
+    allowed = [(a, t) for a, t in found if 'config block' in t and any(a in r for r in config_read_ok)]
+    return sorted({t for a, t in found if (a, t) not in allowed})
 
 
 if __name__ == '__main__':

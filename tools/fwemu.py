@@ -43,6 +43,8 @@ class Emu:
         self.calls = []
         self.call_args = []      # (func, r0, r1, r2, r3, sp) for every stub call
         self.reads, self.writes = set(), set()
+        self.flash_writes = set()  # code must never store to flash (config block included)
+        self.uc.hook_add(UC_HOOK_MEM_WRITE, self._on_mem, self.flash_writes, FLASH_BASE, FLASH_BASE + FLASH_SIZE - 1)
         self.uc.hook_add(UC_HOOK_MEM_READ, self._on_mem, self.reads, RAM_BASE, RAM_BASE + RAM_SIZE - 1)
         self.uc.hook_add(UC_HOOK_MEM_WRITE, self._on_mem, self.writes, RAM_BASE, RAM_BASE + RAM_SIZE - 1)
 
@@ -65,6 +67,9 @@ class Emu:
     def read_str(self, addr: int, limit: int = 64) -> str:
         raw = bytes(self.uc.mem_read(addr, limit))
         return raw.split(b'\0', 1)[0].decode('ascii', 'replace')
+
+    def reg(self, name: str) -> int:
+        return self.uc.reg_read(getattr(arm_const, f'UC_ARM_REG_{name.upper()}'))
 
     def stub(self, func: int, ret: int = 0):
         """Replace the function at `func` by `return ret`. Calls are logged in `calls` as (func, r0)."""
