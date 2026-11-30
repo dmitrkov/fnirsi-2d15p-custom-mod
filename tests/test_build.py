@@ -49,6 +49,20 @@ def test_cave_must_be_inside_the_reserved_area(stock):
         build(stock, [{'patches': [{'addr': '0x3668E', 'cave': True, 'asm': 'bx lr'}]}])
 
 
+def test_config_block_read_needs_an_explicit_flag(stock):
+    read = {'addr': hex(CAVE), 'cave': True, 'asm': 'movw r0, #0x1000; movt r0, #0x1; ldr r0, [r0]; bx lr'}
+    with pytest.raises(BuildError, match='config block'):
+        build(stock, [{'patches': [read]}])
+    assert build(stock, [{'patches': [dict(read, reads_config=True)]}])
+
+
+def test_read_flag_does_not_cover_other_patches(stock):
+    read = {'addr': hex(CAVE), 'cave': True, 'reads_config': True, 'asm': 'bx lr'}
+    other = {'addr': hex(CAVE + 0x40), 'cave': True, 'asm': 'movw r0, #0x1000; movt r0, #0x1; bx lr'}
+    with pytest.raises(BuildError, match='config block'):
+        build(stock, [{'patches': [read, other]}])
+
+
 def test_vendor_data_is_checked_by_crc32(stock):
     old = stock[0x55400:0x55404]               # MCU 0x66400, dead CJK glyphs
     ok = {'addr': '0x66400', 'find_crc32': f'{zlib.crc32(old):08X}', 'replace': '52 45 4c 00'}

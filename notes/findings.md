@@ -84,3 +84,17 @@ Addresses are MCU addresses (file offset + 0x11000). Stock V2.7.0.7, CRC32 B43E8
 - **keystone gotcha 2:** cbz/cbnz to a label beyond 126 B is silently
   encoded with a wrapped (wrong) target; the capstone round-trip does not
   catch it. build.py now checks every label target.
+
+## 2026-11-30 — config backup over USB CDC (cfg-dump)
+
+- Stock parser 0x44422 (display/USB task 0x44170, frame 0x50 B): reply
+  buffer [sp+0xC] (64 B), length in r0, r8 = 0, then 0x447B6 (sets r5, r6,
+  lr, ip) -> 0x4489C copies the reply into the TX ring. Unknown command:
+  0x444D2 writes "ERR" (word 0x00525245) and r0 = 3. Task state that must
+  survive: r4 = 0x20002FED, sb = 0x20002D54, sl = 0x20003425, fp.
+- cfg-dump hooks 0x444D2 (`b.w 0x66B00`): `CFG?NN` -> `CFG,NN,<32 hex>,<sum8>`
+  (42 B), 256 chunks of 16 B from flash 0x11000. Everything else -> stock ERR.
+  Verified in the emulator against stock ERR, register survival, no flash
+  writes, RAM writes only in the task's reply buffer.
+- flash_guard/build: patches may be marked `reads_config` (references to the
+  config block allowed in that range only; 0x31DF0 and the ROM API never).
