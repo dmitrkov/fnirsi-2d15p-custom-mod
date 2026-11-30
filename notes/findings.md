@@ -30,3 +30,27 @@ Addresses are MCU addresses (file offset + 0x11000). Stock V2.7.0.7, CRC32 B43E8
 
 - unicorn 2.1.4 raises and handles an access violation inside `mem_map`.
   pytest's faulthandler prints it as fatal; disabled in `pytest.ini`.
+
+## 2026-11-30 — keys, ticks, page changes (stage 1)
+
+- Key scan 0x44ED0: per-key counter at 0x20003425 (22 B, not initialised by
+  code, zero at boot), 10 ms per scan. Held 0x46 scans -> long id (fires
+  while held, suppresses the short); released after 2..0x45 scans -> short id.
+  So the press that switches the device on may arrive as a short power event
+  (id 14) if released within ~0.7 s of the scan start. Stock id 14 = `bx lr`,
+  so stock never showed it. power-back ignores it for 2000 ms.
+- Long id 32 (power) = 0x14E60: `movs r0,#0x55; bl 0x31DF0` (save + off).
+- Free type-1 event ids: 14 (power short, `bx lr`), 16, 17, 18 (`bx lr`
+  stubs). REL uses 16, DDS long uses 17.
+- FreeRTOS xTickCount = 0x20003808 (xTaskIncrementTick 0x517C4); SysTick
+  reload = SystemCoreClock/1000 - 1 (0x4F680): 1 ms per tick.
+- Page changes: 0x472D0 scope (page 2), 0x49924 DMM (1), 0x49880 generator
+  (3); only the DDS handler branches to them, plus touch tables 0x5541C
+  (0x470D9 open main menu), 0x5545C/0x55460 (menu popup generator/DMM),
+  0x555CC (0x472D1). 0x48E14 (table 0x55638) also sets page 2; it is in the
+  picture-viewer handler group (+0x3EA index), not the DMM Back.
+- Scope panels: byte +0xE34 (Menu toggles 0/1, Measure 0/5, ...); every panel
+  key closes with `+0xE34 = 0; b.w 0x4BEB8`.
+- REL RAM bytes +0x463, +0x471, +0x472, +0xE44: no stock access (also no
+  wider str/strh/strd covering them; the two `[.., #0x460]` hits are
+  peripheral registers 0x400A0490).

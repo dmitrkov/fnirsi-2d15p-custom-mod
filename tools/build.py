@@ -5,6 +5,7 @@ A module is JSON: {"name", "description", "patches": [...]}. Each patch has an
 MCU address `addr` and one of:
   {"find": "hex", "replace": "hex"}       same-length bytes, `find` must match stock
   {"find": "hex", "asm": "thumb asm"}     code assembled at addr, same length as find
+  {"find_crc32": "hex", "replace": "hex"} overwrite vendor data checked by CRC32 (not copied here)
   {"cave": true, "asm": "thumb asm"}      new code in the reserved cave (dead CJK glyphs)
 Thumb is assembled with keystone and every instruction is round-tripped
 through capstone (keystone mis-encodes conditional wide branches).
@@ -42,6 +43,7 @@ class Patch:
     new: bytes
     find: bytes | None
     cave: bool
+    find_crc32: int | None = None
 
 
 def _hex(s):
@@ -68,7 +70,8 @@ def resolve(module):
         find = _hex(p['find']) if 'find' in p else None
         if find is not None and len(find) != len(new):
             raise BuildError(f'{name} 0x{addr:X}: find/replace length differ ({len(find)} vs {len(new)})')
-        out.append(Patch(name, p.get('note', ''), addr - DELTA, new, find, bool(p.get('cave'))))
+        crc = int(p['find_crc32'], 16) if 'find_crc32' in p else None
+        out.append(Patch(name, p.get('note', ''), addr - DELTA, new, find, bool(p.get('cave')), crc))
     return out
 
 
@@ -85,8 +88,12 @@ def build(stock: bytes, modules) -> bytes:
         if p.cave:
             if addr not in CAVE or addr + len(p.new) - 1 not in CAVE:
                 raise BuildError(f'{p.module} 0x{addr:X}: cave outside 0x{CAVE.start:X}..0x{CAVE.stop:X}')
+        elif p.find_crc32 is not None:
+            got = zlib.crc32(stock[p.offset:p.offset + len(p.new)])
+            if got != p.find_crc32:
+                raise BuildError(f'{p.module} 0x{addr:X}: find_crc32 mismatch (stock {got:08X})')
         elif p.find is None:
-            raise BuildError(f'{p.module} 0x{addr:X}: patch outside the cave needs `find`')
+            raise BuildError(f'{p.module} 0x{addr:X}: patch outside the cave needs `find` or `find_crc32`')
         elif stock[p.offset:p.offset + len(p.find)] != p.find:
             raise BuildError(f'{p.module} 0x{addr:X}: find mismatch '
                              f'(stock {stock[p.offset:p.offset + len(p.find)].hex()})')
