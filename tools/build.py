@@ -7,6 +7,7 @@ MCU address `addr` and one of:
   {"find": "hex", "asm": "thumb asm"}     code assembled at addr, same length as find
   {"find_crc32": "hex", "replace": "hex"} overwrite vendor data checked by CRC32 (not copied here)
   {"cave": true, "asm": "thumb asm"}      new code in the reserved cave (dead CJK glyphs)
+  {"cave": true, "text": "ascii"}         NUL-terminated ASCII string in the cave
 Thumb is assembled with keystone and every instruction is round-tripped
 through capstone (keystone mis-encodes conditional wide branches).
 
@@ -17,11 +18,13 @@ a cave outside CAVE, and any new reference to the config flash writer
   build.py <stock.bin> <out.bin> <module.json>...
 """
 import json
+import re
 import sys
 import zlib
 from dataclasses import dataclass
 
 from capstone import CS_ARCH_ARM, CS_MODE_MCLASS, CS_MODE_THUMB, Cs
+from capstone.arm import ARM_OP_IMM
 from keystone import KS_ARCH_ARM, KS_MODE_THUMB, Ks
 
 from flash_guard import flash_write_refs
@@ -50,14 +53,42 @@ def _hex(s):
     return bytes.fromhex(s.replace(' ', ''))
 
 
+def _statements(asm):
+    """Split asm into (labels, instruction) pairs, one per instruction."""
+    out, pending = [], []
+    for stmt in (s.strip() for s in asm.split(';')):
+        while (m := re.match(r'^(\w+):\s*(.*)$', stmt)):
+            pending.append(m.group(1))
+            stmt = m.group(2)
+        if stmt:
+            out.append((pending, stmt))
+            pending = []
+    if pending:
+        raise BuildError(f'label {pending} has no instruction')
+    return out
+
+
 def assemble(asm, addr):
     code = bytes(Ks(KS_ARCH_ARM, KS_MODE_THUMB).asm(asm, addr)[0])
     md = Cs(CS_ARCH_ARM, CS_MODE_THUMB | CS_MODE_MCLASS)
+    md.detail = True
     ks = Ks(KS_ARCH_ARM, KS_MODE_THUMB)
-    for ins in md.disasm(code, addr):
+    insns = list(md.disasm(code, addr))
+    for ins in insns:
         again = bytes(ks.asm(f'{ins.mnemonic} {ins.op_str}', ins.address)[0])
         if again != bytes(ins.bytes):
             raise BuildError(f'0x{ins.address:X} {ins.mnemonic} {ins.op_str}: keystone/capstone disagree')
+    # keystone silently wraps out-of-range label branches (e.g. cbz/cbnz > 126 B): check every label target
+    stmts = _statements(asm)
+    if len(stmts) != len(insns):
+        raise BuildError(f'0x{addr:X}: {len(insns)} instructions for {len(stmts)} statements, cannot check labels')
+    labels = {name: ins.address for (names, _), ins in zip(stmts, insns) for name in names}
+    for (_, text), ins in zip(stmts, insns):
+        for name in set(re.findall(r'\b([A-Za-z_]\w*)\b', text.split(None, 1)[-1])) & labels.keys():
+            targets = [op.imm for op in ins.operands if op.type == ARM_OP_IMM]
+            if targets != [labels[name]]:
+                raise BuildError(f'0x{ins.address:X} {ins.mnemonic} {ins.op_str}: label {name} is at '
+                                 f'0x{labels[name]:X} (branch out of range?)')
     return code
 
 
@@ -66,7 +97,12 @@ def resolve(module):
     out = []
     for p in module['patches']:
         addr = int(p['addr'], 0)
-        new = assemble(p['asm'], addr) if 'asm' in p else _hex(p['replace'])
+        if 'asm' in p:
+            new = assemble(p['asm'], addr)
+        elif 'text' in p:
+            new = p['text'].encode('ascii') + bytes(1)
+        else:
+            new = _hex(p['replace'])
         find = _hex(p['find']) if 'find' in p else None
         if find is not None and len(find) != len(new):
             raise BuildError(f'{name} 0x{addr:X}: find/replace length differ ({len(find)} vs {len(new)})')

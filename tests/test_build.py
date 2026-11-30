@@ -57,6 +57,24 @@ def test_vendor_data_is_checked_by_crc32(stock):
         build(stock, [{'patches': [dict(ok, find_crc32='00000000')]}])
 
 
+def test_label_out_of_branch_range_is_rejected(stock):
+    # keystone silently wraps cbz/cbnz beyond 126 bytes to a wrong target
+    asm = 'cbnz r0, done; ' + 'nop; ' * 70 + 'done: bx lr'
+    with pytest.raises(BuildError, match='label'):
+        resolve({'patches': [{'addr': hex(CAVE), 'cave': True, 'asm': asm}]})
+
+
+def test_labels_within_range_are_accepted(stock):
+    [p] = resolve({'patches': [{'addr': hex(CAVE), 'cave': True, 'asm': 'cbnz r0, done; nop; done: bx lr'}]})
+    assert disasm(p.new, CAVE)[0] == ('cbnz', f'r0, #{CAVE + 4:#x}')
+
+
+def test_cave_text_is_ascii_with_terminator(stock):
+    image = build(stock, [{'patches': [{'addr': hex(CAVE), 'cave': True, 'text': 'Step: 1 kHz'}]}])
+    off = CAVE - 0x11000
+    assert image[off:off + 12] == b'Step: 1 kHz\x00'
+
+
 def test_build_rejects_new_flash_write_references(stock):
     with pytest.raises(BuildError, match='0x31DF0'):
         build(stock, [{'patches': [{'addr': hex(CAVE), 'cave': True, 'asm': 'bl #0x31df0'}]}])

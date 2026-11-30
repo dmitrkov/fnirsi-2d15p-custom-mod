@@ -1,0 +1,162 @@
+{
+  "name": "knobs",
+  "description": "Knob behaviour on the multimeter and generator pages. Wish 5: on the multimeter page the large (Trigger) knob selects the function in icon order (Auto..A = +0x460 0..7), stops at both ends, via the stock touch path 0x47412. Wish 9: on the generator page Vertical = frequency by step (press = next step 1k/10k/100k/1M/1/10/100 Hz, shown under the rows), Horizontal = amplitude and Trigger = duty (Square) through the stock arrow handlers; nothing while the keypad is open. Writes only generator settings fields (+0x450..+0x459, approved exception) and the step byte 0x2000060B (unused by stock). Other pages: stock handlers. Directions follow the key-test counters (to be confirmed on the device).",
+  "patches": [
+    {
+      "note": "type-1 handler table: id 25 (large knob, counter-clockwise) 0x2D401 -> knob_prev",
+      "addr": "0x553F8",
+      "find": "01 d4 02 00",
+      "replace": "c1 66 06 00"
+    },
+    {
+      "note": "type-1 handler table: id 26 (large knob, clockwise) 0x2D5E9 -> knob_next",
+      "addr": "0x553FC",
+      "find": "e9 d5 02 00",
+      "replace": "01 67 06 00"
+    },
+    {
+      "note": "knob_prev @0x666C0 (large knob ccw): page 1 -> previous DMM function; page 3 -> stock duty- 0x48B90 (Square, keypad closed); else stock 0x2D400",
+      "addr": "0x666C0",
+      "cave": true,
+      "asm": "movw r1, #0x198; movt r1, #0x2000; ldrb.w r0, [r1, #0xe33]; cmp r0, #1; beq dmm; cmp r0, #3; beq gen; b.w #0x2d400; gen: ldrb.w r0, [r1, #0xe34]; cbnz r0, done; ldrb.w r0, [r1, #0x451]; cmp r0, #1; bne done; b.w #0x48b90; dmm: ldrb.w r0, [r1, #0xe24]; cmp r0, #1; bhi done; ldrb.w r0, [r1, #0x460]; cbz r0, done; subs r0, #1; b.w #0x66a80; done: bx lr"
+    },
+    {
+      "note": "knob_next @0x66700 (large knob cw): page 1 -> next DMM function (max 7); page 3 -> stock duty+ 0x48C40 (Square, keypad closed); else stock 0x2D5E8",
+      "addr": "0x66700",
+      "cave": true,
+      "asm": "movw r1, #0x198; movt r1, #0x2000; ldrb.w r0, [r1, #0xe33]; cmp r0, #1; beq dmm; cmp r0, #3; beq gen; b.w #0x2d5e8; gen: ldrb.w r0, [r1, #0xe34]; cbnz r0, done; ldrb.w r0, [r1, #0x451]; cmp r0, #1; bne done; b.w #0x48c40; dmm: ldrb.w r0, [r1, #0xe24]; cmp r0, #1; bhi done; ldrb.w r0, [r1, #0x460]; cmp r0, #7; bhs done; adds r0, #1; b.w #0x66a80; done: bx lr"
+    },
+    {
+      "note": "dmm_select @0x66A80: same frame as stock 0x473C4 (push {r4,lr}; sub sp,#8; r4 = struct; +0xE24 = 0), then the stock path at 0x47412 with r0 = function",
+      "addr": "0x66a80",
+      "cave": true,
+      "asm": "push {r4, lr}; sub sp, #8; mov r4, r1; movs r2, #0; strb.w r2, [r4, #0xe24]; b.w #0x47412"
+    },
+    {
+      "note": "handler table id 10 (Vertical press) 0x2C7F1 -> step_press",
+      "addr": "0x553BC",
+      "find": "f1 c7 02 00",
+      "replace": "01 69 06 00"
+    },
+    {
+      "note": "handler table id 27 (Horizontal cw) 0x2D7D1 -> hor_cw",
+      "addr": "0x55400",
+      "find": "d1 d7 02 00",
+      "replace": "81 67 06 00"
+    },
+    {
+      "note": "handler table id 28 (Horizontal ccw) 0x2D80D -> hor_ccw",
+      "addr": "0x55404",
+      "find": "0d d8 02 00",
+      "replace": "a1 67 06 00"
+    },
+    {
+      "note": "handler table id 29 (Vertical cw) 0x2D849 -> vert_cw",
+      "addr": "0x55408",
+      "find": "49 d8 02 00",
+      "replace": "c1 67 06 00"
+    },
+    {
+      "note": "handler table id 30 (Vertical ccw) 0x2D8C1 -> vert_ccw",
+      "addr": "0x5540C",
+      "find": "c1 d8 02 00",
+      "replace": "e1 67 06 00"
+    },
+    {
+      "note": "widget 0x1E (generator rows) draw fn 0x28A11 -> draw_params (stock draw + step)",
+      "addr": "0x59F0C",
+      "find": "11 8a 02 00",
+      "replace": "41 69 06 00"
+    },
+    {
+      "note": "hor_cw: page 3 -> stock amplitude+ 0x48AA0 (keypad closed), else stock",
+      "addr": "0x66780",
+      "cave": true,
+      "asm": "movw r1, #0x198; movt r1, #0x2000; ldrb.w r0, [r1, #0xe33]; cmp r0, #3; beq gen; b.w #0x2d7d0; gen: ldrb.w r0, [r1, #0xe34]; cbnz r0, done; b.w #0x48aa0; done: bx lr"
+    },
+    {
+      "note": "hor_ccw: page 3 -> stock amplitude- 0x48A00 (keypad closed), else stock",
+      "addr": "0x667a0",
+      "cave": true,
+      "asm": "movw r1, #0x198; movt r1, #0x2000; ldrb.w r0, [r1, #0xe33]; cmp r0, #3; beq gen; b.w #0x2d80c; gen: ldrb.w r0, [r1, #0xe34]; cbnz r0, done; b.w #0x48a00; done: bx lr"
+    },
+    {
+      "note": "vert_cw: page 3 -> freq_step(up), else stock",
+      "addr": "0x667c0",
+      "cave": true,
+      "asm": "movw r1, #0x198; movt r1, #0x2000; ldrb.w r0, [r1, #0xe33]; cmp r0, #3; beq gen; b.w #0x2d848; gen: movs r2, #1; b.w #0x66840"
+    },
+    {
+      "note": "vert_ccw: page 3 -> freq_step(down), else stock",
+      "addr": "0x667e0",
+      "cave": true,
+      "asm": "movw r1, #0x198; movt r1, #0x2000; ldrb.w r0, [r1, #0xe33]; cmp r0, #3; beq gen; b.w #0x2d8c0; gen: movs r2, #0; b.w #0x66840"
+    },
+    {
+      "note": "freq_step(r1 = struct, r2 = 1 up / 0 down): keypad closed, not DC/Noise; f +/- step, clamp 1 Hz .. 10 MHz (sine) / 2 MHz; store +0x454, redraw widget 0x1E, send sync cmd 0x10 (as the stock keypad commit 0x47D4A)",
+      "addr": "0x66840",
+      "cave": true,
+      "asm": "ldrb.w r0, [r1, #0xe34]; cmp r0, #0; bne done; ldrb.w r0, [r1, #0x451]; cmp r0, #3; beq done; cmp r0, #4; beq done; push {r4, r5, r6, lr}; sub sp, #8; mov r4, r1; movw r5, #0x8480; movt r5, #0x1e; cbnz r0, nonsine; movw r5, #0x9680; movt r5, #0x98; nonsine: movw r3, #0x60b; movt r3, #0x2000; ldrb r3, [r3]; cmp r3, #6; bls ok; movs r3, #0; ok: movw r6, #0x6a40; movt r6, #0x6; ldr.w r3, [r6, r3, lsl #2]; ldr.w r0, [r4, #0x454]; cbz r2, down; adds r0, r0, r3; cmp r0, r5; bls store; mov r0, r5; b store; down: cmp r0, r3; bhi sub; movs r0, #1; b store; sub: subs r0, r0, r3; store: str.w r0, [r4, #0x454]; movs r0, #0x1e; bl #0x13c84; movw r0, #0x324c; movt r0, #0x2000; ldr r0, [r0]; cbz r0, out; movs r0, #0x10; strb.w r0, [sp]; movw r0, #0x3250; movt r0, #0x2000; ldr r0, [r0]; mov r1, sp; movs r2, #0; bl #0x50dc4; out: add sp, #8; pop {r4, r5, r6, pc}; done: bx lr"
+    },
+    {
+      "note": "step_press (Vertical press): page 3 and keypad closed -> step = (step + 1) % 7 at 0x2000060B, redraw widget 0x1E; else stock 0x2C7F0",
+      "addr": "0x66900",
+      "cave": true,
+      "asm": "movw r1, #0x198; movt r1, #0x2000; ldrb.w r0, [r1, #0xe33]; cmp r0, #3; beq gen; b.w #0x2c7f0; gen: ldrb.w r0, [r1, #0xe34]; cbnz r0, done; movw r2, #0x60b; movt r2, #0x2000; ldrb r0, [r2]; adds r0, #1; cmp r0, #7; blo st; movs r0, #0; st: strb r0, [r2]; movs r0, #0x1e; b.w #0x13c84; done: bx lr"
+    },
+    {
+      "note": "draw_params: stock generator rows 0x28A10, then \"Step: ...\" (16 px font 0x200010A4, white) at widget (330,124) 140x18; not for DC/Noise",
+      "addr": "0x66940",
+      "cave": true,
+      "asm": "push {r4, lr}; sub sp, #16; bl #0x28a10; movw r1, #0x198; movt r1, #0x2000; ldrb.w r0, [r1, #0x451]; cmp r0, #3; beq out; cmp r0, #4; beq out; movw r2, #0x60b; movt r2, #0x2000; ldrb r2, [r2]; cmp r2, #6; bls ok; movs r2, #0; ok: movw r0, #0x69c0; movt r0, #0x6; add.w r0, r0, r2, lsl #4; str r0, [sp]; movw r0, #0x10a4; movt r0, #0x2000; str r0, [sp, #4]; movw r0, #0xffff; str r0, [sp, #8]; movs r0, #1; str r0, [sp, #0xc]; movw r0, #330; movs r1, #124; movs r2, #140; movs r3, #18; bl #0x1984c; out: add sp, #16; pop {r4, pc}"
+    },
+    {
+      "note": "step text 0",
+      "addr": "0x669c0",
+      "cave": true,
+      "text": "Step: 1 kHz"
+    },
+    {
+      "note": "step text 1",
+      "addr": "0x669d0",
+      "cave": true,
+      "text": "Step: 10 kHz"
+    },
+    {
+      "note": "step text 2",
+      "addr": "0x669e0",
+      "cave": true,
+      "text": "Step: 100 kHz"
+    },
+    {
+      "note": "step text 3",
+      "addr": "0x669f0",
+      "cave": true,
+      "text": "Step: 1 MHz"
+    },
+    {
+      "note": "step text 4",
+      "addr": "0x66a00",
+      "cave": true,
+      "text": "Step: 1 Hz"
+    },
+    {
+      "note": "step text 5",
+      "addr": "0x66a10",
+      "cave": true,
+      "text": "Step: 10 Hz"
+    },
+    {
+      "note": "step text 6",
+      "addr": "0x66a20",
+      "cave": true,
+      "text": "Step: 100 Hz"
+    },
+    {
+      "note": "step table (Hz), index = byte 0x2000060B (0 after boot = 1 kHz)",
+      "addr": "0x66a40",
+      "cave": true,
+      "replace": "e8 03 00 00 10 27 00 00 a0 86 01 00 40 42 0f 00 01 00 00 00 0a 00 00 00 64 00 00 00"
+    }
+  ]
+}

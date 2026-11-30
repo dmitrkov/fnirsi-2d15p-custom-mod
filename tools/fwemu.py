@@ -41,6 +41,7 @@ class Emu:
         self.uc.mem_write(APP_BASE, bytes(image[APP_OFF:APP_OFF + APP_SIZE]))
         self.stubs = {}
         self.calls = []
+        self.call_args = []      # (func, r0, r1, r2, r3, sp) for every stub call
         self.reads, self.writes = set(), set()
         self.uc.hook_add(UC_HOOK_MEM_READ, self._on_mem, self.reads, RAM_BASE, RAM_BASE + RAM_SIZE - 1)
         self.uc.hook_add(UC_HOOK_MEM_WRITE, self._on_mem, self.writes, RAM_BASE, RAM_BASE + RAM_SIZE - 1)
@@ -58,6 +59,13 @@ class Emu:
     def read_u8(self, addr: int) -> int:
         return self.uc.mem_read(addr, 1)[0]
 
+    def read_u32(self, addr: int) -> int:
+        return int.from_bytes(self.uc.mem_read(addr, 4), 'little')
+
+    def read_str(self, addr: int, limit: int = 64) -> str:
+        raw = bytes(self.uc.mem_read(addr, limit))
+        return raw.split(b'\0', 1)[0].decode('ascii', 'replace')
+
     def stub(self, func: int, ret: int = 0):
         """Replace the function at `func` by `return ret`. Calls are logged in `calls` as (func, r0)."""
         self.stubs[func & ~1] = ret
@@ -69,6 +77,9 @@ class Emu:
         def on_code(uc, addr, size, _):
             if addr in self.stubs:
                 self.calls.append((addr, uc.reg_read(UC_ARM_REG_R0)))
+                self.call_args.append((addr, *(uc.reg_read(r) for r in (
+                    UC_ARM_REG_R0, arm_const.UC_ARM_REG_R1, arm_const.UC_ARM_REG_R2,
+                    arm_const.UC_ARM_REG_R3, UC_ARM_REG_SP))))
                 uc.reg_write(UC_ARM_REG_R0, self.stubs[addr])
                 uc.reg_write(UC_ARM_REG_PC, uc.reg_read(UC_ARM_REG_LR))
             elif addr in targets or ROM_BASE <= addr < ROM_BASE + ROM_SIZE:
