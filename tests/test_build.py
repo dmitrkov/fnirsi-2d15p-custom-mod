@@ -1,0 +1,54 @@
+"""tools/build.py: modules (MCU addresses, hex or Thumb asm) -> one image."""
+import zlib
+
+import pytest
+from capstone import CS_ARCH_ARM, CS_MODE_MCLASS, CS_MODE_THUMB, Cs
+
+from build import BuildError, build, resolve
+
+CAVE = 0x66600
+
+
+def disasm(data, addr):
+    md = Cs(CS_ARCH_ARM, CS_MODE_THUMB | CS_MODE_MCLASS)
+    return [(i.mnemonic, i.op_str) for i in md.disasm(data, addr)]
+
+
+def test_hex_patch_uses_mcu_address(stock):
+    find = stock[0x2568E:0x25690].hex()          # MCU 0x3668E: movs r3,#2
+    [p] = resolve({'patches': [{'addr': '0x3668E', 'find': find, 'replace': '01 23'}]})
+    assert p.offset == 0x2568E and p.new == bytes.fromhex('0123')
+
+
+def test_asm_patch_is_assembled_at_its_address(stock):
+    [p] = resolve({'patches': [{'addr': hex(CAVE), 'cave': True, 'asm': 'bl #0x472d0; bx lr'}]})
+    assert disasm(p.new, CAVE) == [('bl', '#0x472d0'), ('bx', 'lr')]
+
+
+def test_build_applies_patches_and_keeps_size(stock):
+    image = build(stock, [{'patches': [{'addr': '0x3668E', 'find': '02 23', 'replace': '01 23'}]}])
+    assert len(image) == len(stock)
+    assert image[0x2568E:0x25690] == b'\x01\x23'
+    assert zlib.crc32(image) != zlib.crc32(stock)
+
+
+def test_build_rejects_wrong_find_bytes(stock):
+    with pytest.raises(BuildError, match='find'):
+        build(stock, [{'patches': [{'addr': '0x3668E', 'find': '05 23', 'replace': '01 23'}]}])
+
+
+def test_build_rejects_overlapping_modules(stock):
+    a = {'name': 'a', 'patches': [{'addr': hex(CAVE), 'cave': True, 'asm': 'bx lr'}]}
+    b = {'name': 'b', 'patches': [{'addr': hex(CAVE), 'cave': True, 'asm': 'nop'}]}
+    with pytest.raises(BuildError, match='overlap'):
+        build(stock, [a, b])
+
+
+def test_cave_must_be_inside_the_reserved_area(stock):
+    with pytest.raises(BuildError, match='cave'):
+        build(stock, [{'patches': [{'addr': '0x3668E', 'cave': True, 'asm': 'bx lr'}]}])
+
+
+def test_build_rejects_new_flash_write_references(stock):
+    with pytest.raises(BuildError, match='0x31DF0'):
+        build(stock, [{'patches': [{'addr': hex(CAVE), 'cave': True, 'asm': 'bl #0x31df0'}]}])

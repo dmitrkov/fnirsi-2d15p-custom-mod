@@ -1,0 +1,36 @@
+{
+  "name": "dds-key",
+  "description": "Wish 2: DDS short = multimeter, long = generator; again on the target page = back to the scope. Generator + short -> multimeter, multimeter + long -> generator (both via the scope, the stock page path). Key-test page and other pages as stock.",
+  "patches": [
+    {
+      "note": "type-1 handler table: id 15 (DDS short) 0x2CA61 -> dds_short",
+      "addr": "0x553D0",
+      "find": "61 ca 02 00",
+      "replace": "01 66 06 00"
+    },
+    {
+      "note": "type-1 handler table: id 17 (free, stock 'bx lr' 0x2CA99) -> dds_long",
+      "addr": "0x553D8",
+      "find": "99 ca 02 00",
+      "replace": "41 66 06 00"
+    },
+    {
+      "note": "long-press table: raw key 7 (DDS) 0 -> event 17",
+      "addr": "0x55381",
+      "find": "00",
+      "replace": "11"
+    },
+    {
+      "note": "dds_short @0x66600",
+      "addr": "0x66600",
+      "cave": true,
+      "asm": "movw r1, #0x198; movt r1, #0x2000; ldrb.w r0, [r1, #0xe33]; cmp r0, #5; beq keytest; cmp r0, #2; beq dmm; cmp r0, #1; beq scope; cmp r0, #3; bne done; push {r4, lr}; bl #0x472d0; pop.w {r4, lr}; dmm: b.w #0x49924; scope: b.w #0x472d0; keytest: b.w #0x2ca82; done: bx lr"
+    },
+    {
+      "note": "dds_long @0x66640",
+      "addr": "0x66640",
+      "cave": true,
+      "asm": "movw r1, #0x198; movt r1, #0x2000; ldrb.w r0, [r1, #0xe33]; cmp r0, #2; beq gen; cmp r0, #3; beq scope; cmp r0, #1; bne done; push {r4, lr}; bl #0x472d0; pop.w {r4, lr}; gen: b.w #0x49880; scope: b.w #0x472d0; done: bx lr"
+    }
+  ]
+}
