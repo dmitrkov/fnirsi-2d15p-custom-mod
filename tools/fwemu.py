@@ -13,6 +13,7 @@ from dataclasses import dataclass
 
 from unicorn import (UC_ARCH_ARM, UC_HOOK_CODE, UC_HOOK_MEM_READ,
                      UC_HOOK_MEM_WRITE, UC_MODE_MCLASS, UC_MODE_THUMB, Uc)
+from unicorn import arm_const
 from unicorn.arm_const import (UC_ARM_REG_LR, UC_ARM_REG_PC, UC_ARM_REG_R0,
                                UC_ARM_REG_SP)
 
@@ -39,6 +40,7 @@ class Emu:
             self.uc.mem_map(base, size)
         self.uc.mem_write(APP_BASE, bytes(image[APP_OFF:APP_OFF + APP_SIZE]))
         self.stubs = {}
+        self.calls = []
         self.reads, self.writes = set(), set()
         self.uc.hook_add(UC_HOOK_MEM_READ, self._on_mem, self.reads, RAM_BASE, RAM_BASE + RAM_SIZE - 1)
         self.uc.hook_add(UC_HOOK_MEM_WRITE, self._on_mem, self.writes, RAM_BASE, RAM_BASE + RAM_SIZE - 1)
@@ -50,16 +52,23 @@ class Emu:
     def write_u8(self, addr: int, value: int):
         self.uc.mem_write(addr, bytes([value]))
 
+    def write_u32(self, addr: int, value: int):
+        self.uc.mem_write(addr, value.to_bytes(4, 'little'))
+
+    def read_u8(self, addr: int) -> int:
+        return self.uc.mem_read(addr, 1)[0]
+
     def stub(self, func: int, ret: int = 0):
-        """Replace the function at `func` by `return ret`."""
+        """Replace the function at `func` by `return ret`. Calls are logged in `calls` as (func, r0)."""
         self.stubs[func & ~1] = ret
 
-    def call(self, func: int, r0: int = 0, stop_at=frozenset(), max_insns=100_000) -> Result:
+    def call(self, func: int, r0: int = 0, regs=None, stop_at=frozenset(), max_insns=100_000) -> Result:
         targets = set(stop_at) | {RETURN_SENTINEL}
         hit = []
 
         def on_code(uc, addr, size, _):
             if addr in self.stubs:
+                self.calls.append((addr, uc.reg_read(UC_ARM_REG_R0)))
                 uc.reg_write(UC_ARM_REG_R0, self.stubs[addr])
                 uc.reg_write(UC_ARM_REG_PC, uc.reg_read(UC_ARM_REG_LR))
             elif addr in targets or ROM_BASE <= addr < ROM_BASE + ROM_SIZE:
@@ -71,6 +80,8 @@ class Emu:
             self.uc.reg_write(UC_ARM_REG_SP, STACK_TOP)
             self.uc.reg_write(UC_ARM_REG_LR, RETURN_SENTINEL | 1)
             self.uc.reg_write(UC_ARM_REG_R0, r0)
+            for name, value in (regs or {}).items():
+                self.uc.reg_write(getattr(arm_const, f'UC_ARM_REG_{name.upper()}'), value)
             self.uc.emu_start(func | 1, RETURN_SENTINEL, count=max_insns)
         finally:
             self.uc.hook_del(hook)

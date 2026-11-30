@@ -1,0 +1,18 @@
+{
+  "name": "boot-dmm",
+  "description": "Wish 3: power on into the multimeter. From giray dmm-first (GPL-3.0) patches 1 and 6. First boot after a factory reset (blank config) still opens the scope with the language picker.",
+  "patches": [
+    {
+      "note": "init 0x3668E: boot page 'movs r3,#2' (scope) -> 'movs r3,#1' (multimeter) when config magic is 0x55",
+      "addr": "0x3668E",
+      "find": "02 23",
+      "replace": "01 23"
+    },
+    {
+      "note": "0x1A7F8 page-1 widget list: swap Back (0xD) and function label (0xE). The first widget after the boot screen clear is lost (giray notes 2026-10-06); 0xE is re-posted later, Back is not",
+      "addr": "0x1A85E",
+      "find": "0d 20 f9 f7 10 fa 0e 20 f9 f7",
+      "replace": "0e 20 f9 f7 10 fa 0d 20 f9 f7"
+    }
+  ]
+}

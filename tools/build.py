@@ -1,0 +1,112 @@
+#!/usr/bin/env python3
+"""Build a mod image from stock V2.7.0.7 and a list of module files.
+
+A module is JSON: {"name", "description", "patches": [...]}. Each patch has an
+MCU address `addr` and one of:
+  {"find": "hex", "replace": "hex"}       same-length bytes, `find` must match stock
+  {"find": "hex", "asm": "thumb asm"}     code assembled at addr, same length as find
+  {"cave": true, "asm": "thumb asm"}      new code in the reserved cave (dead CJK glyphs)
+Thumb is assembled with keystone and every instruction is round-tripped
+through capstone (keystone mis-encodes conditional wide branches).
+
+The build refuses: a non-stock input, a `find` mismatch, overlapping patches,
+a cave outside CAVE, and any new reference to the config flash writer
+(tools/flash_guard.py).
+
+  build.py <stock.bin> <out.bin> <module.json>...
+"""
+import json
+import sys
+import zlib
+from dataclasses import dataclass
+
+from capstone import CS_ARCH_ARM, CS_MODE_MCLASS, CS_MODE_THUMB, Cs
+from keystone import KS_ARCH_ARM, KS_MODE_THUMB, Ks
+
+from flash_guard import flash_write_refs
+
+STOCK_CRC32 = 0xB43E8C2D
+DELTA = 0x11000                      # MCU address = file offset + DELTA
+CAVE = range(0x66600, 0x67000)       # our code; 0x66000..0x664F0 is giray's (stream, REL)
+
+
+class BuildError(Exception):
+    pass
+
+
+@dataclass
+class Patch:
+    module: str
+    note: str
+    offset: int
+    new: bytes
+    find: bytes | None
+    cave: bool
+
+
+def _hex(s):
+    return bytes.fromhex(s.replace(' ', ''))
+
+
+def assemble(asm, addr):
+    code = bytes(Ks(KS_ARCH_ARM, KS_MODE_THUMB).asm(asm, addr)[0])
+    md = Cs(CS_ARCH_ARM, CS_MODE_THUMB | CS_MODE_MCLASS)
+    ks = Ks(KS_ARCH_ARM, KS_MODE_THUMB)
+    for ins in md.disasm(code, addr):
+        again = bytes(ks.asm(f'{ins.mnemonic} {ins.op_str}', ins.address)[0])
+        if again != bytes(ins.bytes):
+            raise BuildError(f'0x{ins.address:X} {ins.mnemonic} {ins.op_str}: keystone/capstone disagree')
+    return code
+
+
+def resolve(module):
+    name = module.get('name', '?')
+    out = []
+    for p in module['patches']:
+        addr = int(p['addr'], 0)
+        new = assemble(p['asm'], addr) if 'asm' in p else _hex(p['replace'])
+        find = _hex(p['find']) if 'find' in p else None
+        if find is not None and len(find) != len(new):
+            raise BuildError(f'{name} 0x{addr:X}: find/replace length differ ({len(find)} vs {len(new)})')
+        out.append(Patch(name, p.get('note', ''), addr - DELTA, new, find, bool(p.get('cave'))))
+    return out
+
+
+def build(stock: bytes, modules) -> bytes:
+    if zlib.crc32(stock) != STOCK_CRC32:
+        raise BuildError('input is not stock V2.7.0.7 (crc32 B43E8C2D)')
+    patches = sorted((p for m in modules for p in resolve(m)), key=lambda p: p.offset)
+    for a, b in zip(patches, patches[1:]):
+        if a.offset + len(a.new) > b.offset:
+            raise BuildError(f'overlap: {a.module} 0x{a.offset + DELTA:X} and {b.module} 0x{b.offset + DELTA:X}')
+    image = bytearray(stock)
+    for p in patches:
+        addr = p.offset + DELTA
+        if p.cave:
+            if addr not in CAVE or addr + len(p.new) - 1 not in CAVE:
+                raise BuildError(f'{p.module} 0x{addr:X}: cave outside 0x{CAVE.start:X}..0x{CAVE.stop:X}')
+        elif p.find is None:
+            raise BuildError(f'{p.module} 0x{addr:X}: patch outside the cave needs `find`')
+        elif stock[p.offset:p.offset + len(p.find)] != p.find:
+            raise BuildError(f'{p.module} 0x{addr:X}: find mismatch '
+                             f'(stock {stock[p.offset:p.offset + len(p.find)].hex()})')
+        image[p.offset:p.offset + len(p.new)] = p.new
+    refs = flash_write_refs(stock, bytes(image))
+    if refs:
+        raise BuildError('new references to the config flash writer:\n' + '\n'.join(refs))
+    return bytes(image)
+
+
+def main():
+    stock_path, out_path, *module_paths = sys.argv[1:]
+    modules = [json.load(open(m, encoding='utf-8')) for m in module_paths]
+    image = build(open(stock_path, 'rb').read(), modules)
+    open(out_path, 'wb').write(image)
+    print(f'{out_path}: crc32 {zlib.crc32(image):08X}, modules: {", ".join(m["name"] for m in modules)}')
+
+
+if __name__ == '__main__':
+    try:
+        main()
+    except BuildError as e:
+        sys.exit(f'BUILD FAILED: {e}')

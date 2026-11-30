@@ -1,0 +1,18 @@
+{
+  "name": "power-back",
+  "description": "Wish 1: short press of the power key = Back. Multimeter/generator -> scope; scope with a panel open -> close it (as the stock panel keys do); other pages unchanged. Ignored for the first 2000 ms after the scheduler starts, so the press that switched the device on cannot act. Long press (save + power off) unchanged.",
+  "patches": [
+    {
+      "note": "type-1 handler table: id 14 (power short, stock 'bx lr' 0x2CA5D) -> power_back",
+      "addr": "0x553CC",
+      "find": "5d ca 02 00",
+      "replace": "81 66 06 00"
+    },
+    {
+      "note": "power_back @0x66680; xTickCount 0x20003808 (1 kHz SysTick, see notes/findings.md)",
+      "addr": "0x66680",
+      "cave": true,
+      "asm": "movw r2, #0x3808; movt r2, #0x2000; ldr r2, [r2]; cmp.w r2, #0x7d0; blo done; movw r1, #0x198; movt r1, #0x2000; ldrb.w r0, [r1, #0xe33]; cmp r0, #1; beq scope; cmp r0, #3; beq scope; cmp r0, #2; bne done; ldrb.w r0, [r1, #0xe34]; cbz r0, done; movs r0, #0; strb.w r0, [r1, #0xe34]; b.w #0x4beb8; scope: b.w #0x472d0; done: bx lr"
+    }
+  ]
+}
