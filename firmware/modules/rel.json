@@ -1,0 +1,36 @@
+{
+  "name": "rel",
+  "description": "Wish 6: multimeter REL / probe-zero. Port of giray/fnirsi-2d15p-mod mod 1.4.1 firmware/dmm-rel.json (GPL-3.0, commit ea5b73d), bytes unchanged. Long Run on the DMM page toggles REL; clears on function or unit change; short Run is still HOLD. RAM: offset 0x20000FDC, flag 0x200005FB, function 0x20000609, unit 0x2000060A (unused by stock, saved fields not touched).",
+  "patches": [
+    {
+      "note": "REL value hook @0x26A2E 'ldr.w r0,[r7,#0x464]' -> bl 0x66404",
+      "addr": "0x26a2e",
+      "find": "d7 f8 64 04",
+      "replace": "3f f0 e9 fc"
+    },
+    {
+      "note": "REL indicator hook @0x26AF0 unit 'bl 0x1984C' -> bl 0x66458",
+      "addr": "0x26af0",
+      "find": "f2 f7 ac fe",
+      "replace": "3f f0 b2 fc"
+    },
+    {
+      "note": "REL key: id16 handler table[15] @0x553D4 0x2CA95 -> 0x66499",
+      "addr": "0x553d4",
+      "find": "95 ca 02 00",
+      "replace": "99 64 06 00"
+    },
+    {
+      "note": "REL key: long raw table[16] @0x5538A 0 -> 16",
+      "addr": "0x5538a",
+      "find": "00",
+      "replace": "10"
+    },
+    {
+      "note": "REL cave+string @0x66400 (240 B) in dead CJK glyphs",
+      "addr": "0x66400",
+      "find_crc32": "3A4DFEAC",
+      "replace": "52 45 4c 00 d7 f8 64 04 40 f2 fb 51 c2 f2 00 01 0a 78 02 b3 97 f8 60 24 40 f2 09 63 c2 f2 00 03 19 78 8a 42 11 d1 97 f8 6c 24 59 78 8a 42 0c d1 00 ee 10 0a 40 f6 dc 71 c2 f2 00 01 d1 ed 00 0a 30 ee 60 0a 10 ee 10 0a 70 47 00 22 40 f2 fb 51 c2 f2 00 01 0a 70 70 47 74 46 b3 f7 f7 f9 40 f2 fb 50 c2 f2 00 00 00 78 a0 b1 46 f2 00 40 c0 f2 06 00 00 90 41 f2 a4 00 c2 f2 00 00 01 90 4f f6 ff 70 02 90 01 20 03 90 0c 20 2e 21 28 22 12 23 b3 f7 dc f9 a6 46 70 47 10 b5 40 f2 98 14 c2 f2 00 04 94 f8 33 0e 01 28 21 d1 40 f2 fb 51 c2 f2 00 01 08 78 b0 b9 94 f8 69 04 c0 b9 d4 f8 64 04 40 f6 dc 72 c2 f2 00 02 10 60 94 f8 60 04 40 f2 09 62 c2 f2 00 02 10 70 94 f8 6c 04 50 70 01 20 08 70 01 e0 00 20 08 70 10 20 ad f7 cb fb 10 bd"
+    }
+  ]
+}

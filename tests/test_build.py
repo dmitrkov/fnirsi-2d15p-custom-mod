@@ -49,6 +49,14 @@ def test_cave_must_be_inside_the_reserved_area(stock):
         build(stock, [{'patches': [{'addr': '0x3668E', 'cave': True, 'asm': 'bx lr'}]}])
 
 
+def test_vendor_data_is_checked_by_crc32(stock):
+    old = stock[0x55400:0x55404]               # MCU 0x66400, dead CJK glyphs
+    ok = {'addr': '0x66400', 'find_crc32': f'{zlib.crc32(old):08X}', 'replace': '52 45 4c 00'}
+    assert build(stock, [{'patches': [ok]}])[0x55400:0x55404] == b'REL\x00'
+    with pytest.raises(BuildError, match='crc32'):
+        build(stock, [{'patches': [dict(ok, find_crc32='00000000')]}])
+
+
 def test_build_rejects_new_flash_write_references(stock):
     with pytest.raises(BuildError, match='0x31DF0'):
         build(stock, [{'patches': [{'addr': hex(CAVE), 'cave': True, 'asm': 'bl #0x31df0'}]}])
