@@ -1,4 +1,4 @@
-"""Module dmm-knob (wish 5): the large (Trigger) knob selects the multimeter
+"""Module knobs, multimeter part (wish 5): the large (Trigger) knob selects the multimeter
 function on the DMM page, in icon order Auto, V, Ohm, continuity, diode,
 capacitance, mA, A (+0x460 = 0..7), and stops at both ends. The new function
 is set through the stock touch path 0x47412 (store +0x460, send the DMM chip
@@ -28,7 +28,7 @@ HANDLERS = 0x55398
 
 @pytest.fixture(scope='module')
 def image(stock):
-    module = json.load(open(ROOT / 'firmware' / 'modules' / 'dmm-knob.json', encoding='utf-8'))
+    module = json.load(open(ROOT / 'firmware' / 'modules' / 'knobs.json', encoding='utf-8'))
     return build(stock, [module])
 
 
@@ -74,7 +74,8 @@ def test_ignored_in_a_dmm_sub_state(image):
 
 @pytest.mark.parametrize('event_id', [CCW, CW])
 def test_other_pages_use_the_stock_handler(image, event_id):
-    for page in (2, 3, 5):
+    # page 3 (generator) is covered by tests/test_gen_knobs.py
+    for page in (2, 5):
         assert turn(image, event_id, page=page)[2] == STOCK[event_id]
 
 

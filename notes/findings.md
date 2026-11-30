@@ -54,3 +54,33 @@ Addresses are MCU addresses (file offset + 0x11000). Stock V2.7.0.7, CRC32 B43E8
 - REL RAM bytes +0x463, +0x471, +0x472, +0xE44: no stock access (also no
   wider str/strh/strd covering them; the two `[.., #0x460]` hits are
   peripheral registers 0x400A0490).
+
+## 2026-11-30 — knobs, multimeter functions, generator (stage 2)
+
+- Four encoders (ISR 0x1A53C, byte 0x20003424): 23/24 Function (cursor
+  positions +0x10A..+0x110), 25/26 Trigger = large knob (+0x18, accel
+  +0x3C3), 27/28 Horizontal (0x30A20: timebase +0x01, 0..30), 29/30 Vertical
+  (0x40E10 +-1). Key-test counters: 24, 26, 27, 29 count up (taken as
+  clockwise, to confirm on the device). All knob handlers act only on pages
+  2 and 5. Vertical press = event 10 (raw 3; opens panel 3 on the scope).
+- DMM functions: icons Auto, V, Ohm, continuity, diode, capacitance, mA, A =
+  +0x460 0..7. Touch handler 0x473C4: index = touch X / 58 (0x2000326E);
+  same index -> 0x2CAA0 (secondary); else 0x47412: +0x460 = idx, DMM chip
+  cmd 0x500 + table 0x5565F[idx], +0x46A = 1, b.w 0x14184. Ignored when
+  +0xE24 > 1 (and +0xE24 is set to 0 first).
+- Generator (page 3): +0x450 output (cmd 0x16), +0x451 waveform (0 Sine,
+  1 Square, 2 Ramp, 3 DC, 4 Noise, 5 Half, 6 Full, 7 POS stair, 8 NEG stair),
+  +0x454 frequency Hz u32, +0x458 duty 0..99 (arrows 0x48B90/0x48C40, cmd
+  0x14), +0x459 amplitude 1..30 = 0.1..3.0 V (arrows 0x48A00/0x48AA0, cmd
+  0x15), +0x45C keypad buffer, +0xE34 keypad panel. All of +0x450..+0x459
+  are saved fields. Keypad commit 0x47CDA: clamp 2 MHz (non-sine) / 10 MHz,
+  store +0x454, cmd 0x10. Commands go as one byte to the sync queue
+  [0x20003250] (stock checks [0x2000324C] != 0 first).
+- Generator rows (draw 0x28A10, widget 0x1E at 0,124 480x145): frequency row
+  hidden for DC and Noise; duty row only for Square. Text draw:
+  0x1984C(x, y, w, h; [sp] str, [sp+4] font, [sp+8] colour, [sp+12] 1),
+  coordinates relative to the widget; 16 px font 0x200010A4.
+- Free RAM byte +0x473 (0x2000060B): no stock access (+0x474 is a word).
+- **keystone gotcha 2:** cbz/cbnz to a label beyond 126 B is silently
+  encoded with a wrapped (wrong) target; the capstone round-trip does not
+  catch it. build.py now checks every label target.
