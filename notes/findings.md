@@ -98,3 +98,8 @@ Addresses are MCU addresses (file offset + 0x11000). Stock V2.7.0.7, CRC32 B43E8
   writes, RAM writes only in the task's reply buffer.
 - flash_guard/build: patches may be marked `reads_config` (references to the
   config block allowed in that range only; 0x31DF0 and the ROM API never).
+- Scope of the backup (2026-11-30): the block holds what 0x31DF0 saves.
+  That +0x138..+0x3B9 is scope calibration is giray's inference, not
+  verified. The DMM chip reports its own states incl. "CAL"/"PAS"/"Er1"
+  (token table 0x5A3C4), so the DMM calibration most likely lives in the DMM
+  chip or its own memory and is NOT in this backup. Open question.
