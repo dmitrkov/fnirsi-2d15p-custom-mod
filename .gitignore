@@ -1,0 +1,12 @@
+# AI scratch
+.temp/
+# Vendor firmware: never commit (FNIRSI copyright)
+*.bin
+*.bps
+*.zip
+*.pdf
+firmware/work/
+# Python
+tools/.venv/
+__pycache__/
+.pytest_cache/

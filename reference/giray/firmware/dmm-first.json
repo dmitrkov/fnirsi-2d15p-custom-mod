@@ -1,0 +1,50 @@
+{
+ "_comment": "FNIRSI 2D15P V2.7.0.7 \u2014 DMM-first mod. Offsets are FILE offsets (MCU addr - 0x11000). See notes/re-plan.md 2026-10-05 for derivation.",
+ "input_crc32": "B43E8C2D",
+ "require_size": 1203945,
+ "output_name": "2D15P_V2.7.0.7_260826.bin",
+ "patches": [
+  {
+   "note": "Goal 1: boot page = 1 (DMM) instead of 2 (scope) when config magic is 0x55. init @0x3668E: movs r3,#2 -> movs r3,#1",
+   "offset": "0x2568E",
+   "find": "02 23",
+   "replace": "01 23"
+  },
+  {
+   "note": "Goal 3a: DDS key handler @0x2CA70: 'cmp r0,#3' -> 'cmp r0,#1' so pressing it on the DMM page returns to scope",
+   "offset": "0x1BA70",
+   "find": "03 28",
+   "replace": "01 28"
+  },
+  {
+   "note": "Goal 3b: DDS key handler @0x2CA7E: 'b.w 0x49880' (enter DDS) -> 'b.w 0x49924' (enter DMM); touch-menu DDS entry untouched",
+   "offset": "0x1BA7E",
+   "find": "1c f0 ff be",
+   "replace": "1c f0 51 bf"
+  },
+  {
+   "note": "Goal 3c: LED refresh 0x300B4 tail @0x3011C..0x30161 rewritten: DDS LED (word 0x2000341A bit 0x800, active-low) lit when page==1 (DMM) OR generator output +0x450==1; Run/Stop green/red logic for pages 1/2/3 unchanged",
+   "offset": "0x1F11C",
+   "find": "9c f8 50 24 1a b1 01 88 21 f4 00 61 01 80 9c f8 33 1e 01 29 0a d0 03 29 17 d0 02 29 0e d1 9c f8 2f 20 01 88 3a b1 21 f4 80 51 06 e0 9c f8 70 24 01 88 00 2a f7 d0 21 f4 00 51 01 80 01 88 41 f4 00 41 01 80 00 88",
+   "replace": "9c f8 50 24 9c f8 33 1e 03 88 01 29 18 bf 01 2a 08 bf 23 f4 00 63 02 29 07 d0 03 29 07 d0 01 29 0b d1 9c f8 70 24 52 42 02 e0 9c f8 2f 20 01 2a 2c bf 23 f4 80 53 23 f4 00 53 43 f4 00 43 03 80 18 46 01 f0 69 bd"
+  },
+  {
+   "note": "Goal 3d: Menu key (type-1 id 13, handler 0x2C9E0) @0x2C9F6: 'cmp r0,#2; it ne; pop{r7,pc}' -> 'cmp r0,#2; bne.w 0x30162' (non-scope pages go to the cave)",
+   "offset": "0x1B9F6",
+   "find": "02 28 18 bf 80 bd",
+   "replace": "02 28 43 f0 b3 83"
+  },
+  {
+   "note": "Goal 3d cave @0x30162..0x3016F (REQUIRES patch 3, reuses the old tail of 0x300B4): page 1 (DMM) -> bl 0x472D0 (enter scope) + bl 0x470D8 (open main menu, same as scope Menu); other pages -> pop {r7,pc} as stock",
+   "offset": "0x1F162",
+   "find": "01 f0 67 bd 01 88 01 2a ea d0 f1 e7 00 00",
+   "replace": "01 28 03 d1 17 f0 b3 f8 16 f0 b5 ff 80 bd"
+  },
+  {
+   "note": "Goal 1 fix (boot draw): 0x1A7F8 page-1 list: MCU 0x1A85E 'movs r0,#0xd' -> 'movs r0,#0xe' and 0x1A864 'movs r0,#0xe' -> 'movs r0,#0xd' (list becomes 0,E,D,F,10,12,13,14). capstone: 1A85E: movs r0, #0xd -> movs r0, #0xe; 1A864: movs r0, #0xe -> movs r0, #0xd",
+   "offset": "0x985E",
+   "find": "0d 20 f9 f7 10 fa 0e 20 f9 f7",
+   "replace": "0e 20 f9 f7 10 fa 0d 20 f9 f7"
+  }
+ ]
+}
