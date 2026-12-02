@@ -254,3 +254,22 @@ Addresses are MCU addresses (file offset + 0x11000). Stock V2.7.0.7, CRC32 B43E8
   0x2BB65; scope with S+0x30 == 0). Drawn with 0x2FB14 rounded rects (x, y, w, h, [sp] radius,
   [sp+4] border colour, [sp+8] fill colour, [sp+12]) and pixel stores into the clip struct 0x20000FE0.
 - 12 px font object 0x20001044 ('100%' = 25 px). keystone needs KS_MODE_V8 for udiv.
+
+## 2026-12-02 — probe-dependent scope readouts (for module probe-ext; map in tests/test_probe_map.py)
+
+- Probe of channel ch = (S[0x106] >> 2*ch) & 3; V/div index = (S[0x2C] >> 4*ch) & 0xF.
+- Every voltage readout scales by pow(10, e), e from i2d (0x5454E) of an integer:
+  measurements Vrms/Avg/Vpp/Vmax/Vmin (task 0x4298C) e = probe, i2d at 0x42F46/0x430A8/0x431C8/0x432F0/
+  0x4341C, channel shift at [sp,#0x38]; cursors Y1/Y2/dY e = probe + vdiv/3, i2d at 0x20020/0x2013A/
+  0x20248; trigger level e = probe, i2d at 0x1F506 (channel S[4]). Units auto-scale by /1000 from index 8.
+- Unit strings: measurements 0x5A538[idx] read by 'ldr.w r3,[r0,r7,lsl #2]' at 0x1FA88/0x1FAD2/0x1FB04/
+  0x1FB28; cursors table 0x5A568 (movw at 0x20B58); trigger '%.2fmV'/'%.2fV' via addw at 0x1F580/0x1F5AA.
+- Plates: CH1 0x2C1E0, CH2 0x2C3A0; probe label 0x5A240[probe], V/div 0x5A24C[probe*3+vdiv] (17 entries
+  5mV..1000V; CH2 code does not mask with &3).
+- No probe-dependent voltage comes from the FPGA (frequency and time readouts do not depend on the
+  probe), so in clamp mode every voltage readout can be shown in amps; no '—' is needed.
+- Vertical panel: draw 0x23018 (frame 2,0x1E 0x190x0xAE; Probe row y=0xAA); touch map builder 0x4D3F0
+  (10-byte records at 0x2000326E+0xA+10n; ids 0x19/0x1A/0x1B = X1/X10/X100; catch-all id 0xFF last);
+  dispatch 0x55418[id]; handlers 0x49C04/0x49C40/0x49C88. Other panels are up to 0xF1 high.
+- Free RAM bytes (not saved, never addressed): S+0x113, S+0x3C4..0x3CF; probe-ext uses 0x2000FF18/19
+  (our region above the main stack).
