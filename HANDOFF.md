@@ -1,6 +1,6 @@
 # Передача справ — 2026-12-02 (stage 6 на приладі, усе перевірено; гілка `stage6`)
 
-Як почати нову сесію: прочитати цей файл, [README.md](README.md), [notes/findings.md](notes/findings.md);
+Як почати нову сесію: прочитати цей файл, [README.uk.md](README.uk.md) (англійський — [README.md](README.md)), [notes/findings.md](notes/findings.md);
 нотатки giray — [notes/giray/](notes/giray/) (hardware.md, re-plan.md — карта прошивки).
 
 ## Стан
