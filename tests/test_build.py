@@ -92,3 +92,8 @@ def test_cave_text_is_ascii_with_terminator(stock):
 def test_build_rejects_new_flash_write_references(stock):
     with pytest.raises(BuildError, match='0x31DF0'):
         build(stock, [{'patches': [{'addr': hex(CAVE), 'cave': True, 'asm': 'bl #0x31df0'}]}])
+
+
+def test_cave_spans_cjk_code_area():
+    import build as b
+    assert b.CAVE.start == 0x66600 and b.CAVE.stop == 0x6C249

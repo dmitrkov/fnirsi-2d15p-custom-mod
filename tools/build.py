@@ -33,7 +33,7 @@ from flash_guard import flash_write_refs
 
 STOCK_CRC32 = 0xB43E8C2D
 DELTA = 0x11000                      # MCU address = file offset + DELTA
-CAVE = range(0x66600, 0x67000)       # our code; 0x66000..0x664F0 is giray's (stream, REL)
+CAVE = range(0x66600, 0x6C249)       # our code: rest of the CJK code area; 0x66000..0x664F0 is giray's (stream, REL)
 
 
 class BuildError(Exception):
