@@ -76,7 +76,31 @@
   const csvHeader = () => 'time,function,value,unit,hold';
   const csvRow = (isoTime, r) => [isoTime, r.fn, r.text, r.unit, r.hold ? 1 : 0].join(',');
 
-  const api = { FN_NAMES, parseLine, LineSplitter, gaugeScale, Stats, csvHeader, csvRow };
+  // Appends CSV lines to a FileSystemWritableFileStream (or anything with async write/close),
+  // in order; after close() further rows are dropped.
+  class Recorder {
+    constructor(writable) {
+      this.writable = writable;
+      this.rows = 0;
+      this.closed = false;
+      this.chain = writable.write(csvHeader() + '\n');
+    }
+    write(isoTime, reading) {
+      if (this.closed) return;
+      this.rows += 1;
+      const line = csvRow(isoTime, reading) + '\n';
+      this.chain = this.chain.then(() => this.writable.write(line));
+    }
+    close() {
+      if (!this.closed) {
+        this.closed = true;
+        this.chain = this.chain.then(() => this.writable.close());
+      }
+      return this.chain;
+    }
+  }
+
+  const api = { FN_NAMES, parseLine, LineSplitter, gaugeScale, Stats, csvHeader, csvRow, Recorder };
   if (typeof module === 'object' && module.exports) module.exports = api;
   else root.DmmCore = api;
 })(this);
