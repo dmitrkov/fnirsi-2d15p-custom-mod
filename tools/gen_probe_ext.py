@@ -110,13 +110,19 @@ CODE[0x67380] = ('probe_label1', 'CH1 probe label: r1 = 0x5A240, r0 = probe -> r
                  f'ldr.w r0, [r1, ip, lsl #2]; bx lr')
 CODE[0x673B0] = ('probe_label2', 'CH2 probe label (replaces movt r1,#5; ldr r0,[r1,r0]): r0 = probe*4 -> r0',
                  f'movw ip, {lo(MODE + 1)}; movt ip, {hi(MODE + 1)}; ldrb.w ip, [ip]; cmp.w ip, #0; bne ours; '
-                 f'movt r1, #5; ldr r0, [r1, r0]; bx lr; ours: movw r1, {lo(PLAB - 4)}; movt r1, {hi(PLAB - 4)}; '
-                 f'ldr.w r0, [r1, ip, lsl #2]; bx lr')
-for addr, name, ch in ((0x673E0, 'vdiv_label1', 0), (0x67440, 'vdiv_label2', 1)):
+                 f'and r0, r0, #0xc; movt r1, #5; ldr r0, [r1, r0]; bx lr; '   # stock does not mask bits 4-7
+                 f'ours: movw r1, {lo(PLAB - 4)}; movt r1, {hi(PLAB - 4)}; ldr.w r0, [r1, ip, lsl #2]; bx lr')
+# CH2 stock index = (S[0x106] >> 2) * 3 + vdiv is not masked by the stock code: recompute it with & 3
+# (module dmm-remember keeps the DMM function in bits 4-6 of S+0x106)
+STOCK_INDEX = {0: 'ldr.w r0, [r1, r0, lsl #2]; bx lr',
+               1: f'movw r0, {lo(S_PROBE)}; movt r0, {hi(S_PROBE)}; ldrb r0, [r0]; ubfx r0, r0, #2, #2; '
+                  f'add.w r0, r0, r0, lsl #1; movw ip, {lo(S_VDIV)}; movt ip, {hi(S_VDIV)}; ldrb.w ip, [ip]; '
+                  f'add.w r0, r0, ip, lsr #4; ldr.w r0, [r1, r0, lsl #2]; bx lr'}
+for addr, name, ch in ((0x673E0, 'vdiv_label1', 0), (0x67880, 'vdiv_label2', 1)):
     vd = 'and r0, r0, #0xf' if ch == 0 else 'lsrs r0, r0, #4'
     CODE[addr] = (name, f'CH{ch + 1} V/div label: r1 = 0x5A24C, r0 = stock index -> r0',
                   f'movw ip, {lo(MODE + ch)}; movt ip, {hi(MODE + ch)}; ldrb.w ip, [ip]; cmp.w ip, #0; '
-                  f'bne ours; ldr.w r0, [r1, r0, lsl #2]; bx lr; '
+                  f'bne ours; {STOCK_INDEX[ch]}; '
                   f'ours: movw r1, {lo(S_VDIV)}; movt r1, {hi(S_VDIV)}; ldrb r0, [r1]; {vd}; cmp.w ip, #1; '
                   f'bne amp; movw r1, {lo(X20T)}; movt r1, {hi(X20T)}; ldr.w r0, [r1, r0, lsl #2]; bx lr; '
                   f'amp: sub.w ip, ip, #1; add.w ip, ip, ip, lsl #1; add r0, ip; movw r1, {lo(AMPT)}; '
@@ -147,7 +153,7 @@ hooks.append({'note': 'CH1 probe label @0x2C2F0 -> bl probe_label1', 'addr': '0x
               'asm': 'bl #0x67380'})
 hooks.append({'note': 'CH2 probe label @0x2C4B2: movt r1,#5; ldr r0,[r1,r0] -> bl probe_label2; nop',
               'addr': '0x2C4B2', 'find': hx(stock_bytes(0x2C4B2, 6)), 'asm': 'bl #0x673b0; nop'})
-for site, target in ((0x2C32A, 0x673E0), (0x2C4EC, 0x67440)):
+for site, target in ((0x2C32A, 0x673E0), (0x2C4EC, 0x67880)):
     assert hx(stock_bytes(site, 4)) == '51 f8 20 00', hx(stock_bytes(site, 4))
     hooks.append({'note': f'V/div label @0x{site:X} -> bl 0x{target:X}', 'addr': f'0x{site:X}',
                   'find': '51 f8 20 00', 'asm': f'bl #0x{target:x}'})

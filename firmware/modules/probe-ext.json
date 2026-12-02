@@ -117,10 +117,10 @@
       "asm": "bl #0x673e0"
     },
     {
-      "note": "V/div label @0x2C4EC -> bl 0x67440",
+      "note": "V/div label @0x2C4EC -> bl 0x67880",
       "addr": "0x2C4EC",
       "find": "51 f8 20 00",
-      "asm": "bl #0x67440"
+      "asm": "bl #0x67880"
     },
     {
       "note": "handler slot 0x5547C: 0x49C05 -> stock_probe_0",
@@ -264,19 +264,13 @@
       "note": "probe_label2 @0x673B0: CH2 probe label (replaces movt r1,#5; ldr r0,[r1,r0]): r0 = probe*4 -> r0",
       "addr": "0x673B0",
       "cave": true,
-      "asm": "movw ip, #0xff19; movt ip, #0x2000; ldrb.w ip, [ip]; cmp.w ip, #0; bne ours; movt r1, #5; ldr r0, [r1, r0]; bx lr; ours: movw r1, #0x701c; movt r1, #0x6; ldr.w r0, [r1, ip, lsl #2]; bx lr"
+      "asm": "movw ip, #0xff19; movt ip, #0x2000; ldrb.w ip, [ip]; cmp.w ip, #0; bne ours; and r0, r0, #0xc; movt r1, #5; ldr r0, [r1, r0]; bx lr; ours: movw r1, #0x701c; movt r1, #0x6; ldr.w r0, [r1, ip, lsl #2]; bx lr"
     },
     {
       "note": "vdiv_label1 @0x673E0: CH1 V/div label: r1 = 0x5A24C, r0 = stock index -> r0",
       "addr": "0x673E0",
       "cave": true,
       "asm": "movw ip, #0xff18; movt ip, #0x2000; ldrb.w ip, [ip]; cmp.w ip, #0; bne ours; ldr.w r0, [r1, r0, lsl #2]; bx lr; ours: movw r1, #0x1c4; movt r1, #0x2000; ldrb r0, [r1]; and r0, r0, #0xf; cmp.w ip, #1; bne amp; movw r1, #0x7030; movt r1, #0x6; ldr.w r0, [r1, r0, lsl #2]; bx lr; amp: sub.w ip, ip, #1; add.w ip, ip, ip, lsl #1; add r0, ip; movw r1, #0x7060; movt r1, #0x6; ldr.w r0, [r1, r0, lsl #2]; bx lr"
-    },
-    {
-      "note": "vdiv_label2 @0x67440: CH2 V/div label: r1 = 0x5A24C, r0 = stock index -> r0",
-      "addr": "0x67440",
-      "cave": true,
-      "asm": "movw ip, #0xff19; movt ip, #0x2000; ldrb.w ip, [ip]; cmp.w ip, #0; bne ours; ldr.w r0, [r1, r0, lsl #2]; bx lr; ours: movw r1, #0x1c4; movt r1, #0x2000; ldrb r0, [r1]; lsrs r0, r0, #4; cmp.w ip, #1; bne amp; movw r1, #0x7030; movt r1, #0x6; ldr.w r0, [r1, r0, lsl #2]; bx lr; amp: sub.w ip, ip, #1; add.w ip, ip, ip, lsl #1; add r0, ip; movw r1, #0x7060; movt r1, #0x6; ldr.w r0, [r1, r0, lsl #2]; bx lr"
     },
     {
       "note": "probe_highlight @0x67500: stock button highlight: S+0x106, or 0xFF (no stock button selected) when our mode is set for channel r1",
@@ -367,6 +361,12 @@
       "addr": "0x67850",
       "cave": true,
       "asm": "push {r4, lr}; bl #0x677f0; pop.w {r4, lr}; b #0x49c88"
+    },
+    {
+      "note": "vdiv_label2 @0x67880: CH2 V/div label: r1 = 0x5A24C, r0 = stock index -> r0",
+      "addr": "0x67880",
+      "cave": true,
+      "asm": "movw ip, #0xff19; movt ip, #0x2000; ldrb.w ip, [ip]; cmp.w ip, #0; bne ours; movw r0, #0x29e; movt r0, #0x2000; ldrb r0, [r0]; ubfx r0, r0, #2, #2; add.w r0, r0, r0, lsl #1; movw ip, #0x1c4; movt ip, #0x2000; ldrb.w ip, [ip]; add.w r0, r0, ip, lsr #4; ldr.w r0, [r1, r0, lsl #2]; bx lr; ours: movw r1, #0x1c4; movt r1, #0x2000; ldrb r0, [r1]; lsrs r0, r0, #4; cmp.w ip, #1; bne amp; movw r1, #0x7030; movt r1, #0x6; ldr.w r0, [r1, r0, lsl #2]; bx lr; amp: sub.w ip, ip, #1; add.w ip, ip, ip, lsl #1; add r0, ip; movw r1, #0x7060; movt r1, #0x6; ldr.w r0, [r1, r0, lsl #2]; bx lr"
     }
   ]
 }
