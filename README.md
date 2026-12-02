@@ -1,154 +1,135 @@
-# FNIRSI 2D15P — власний мод прошивки
+# FNIRSI 2D15P custom firmware mod
 
-Неофіційна модифікація прошивки **FNIRSI 2D15P** під власні потреби.
-Лише для заводської **V2.7.0.7** (`2D15P_V2.7.0.7_260826.bin`, CRC32 `B43E8C2D`).
-Не пов'язано з FNIRSI. Прошивка FNIRSI до репозиторію не входить.
+[Українська версія](README.uk.md)
 
-## Обсяг
+An unofficial modification of the **FNIRSI 2D15P** firmware (oscilloscope, multimeter and signal
+generator in one device). It works only with the stock firmware **V2.7.0.7**
+(`2D15P_V2.7.0.7_260826.bin`, CRC32 `B43E8C2D`).
 
-Рішення власника (2026-11-30):
+This project is not affiliated with FNIRSI. The repository does not contain FNIRSI firmware.
+You build the modified image from your own copy of the stock file.
 
-- Мова: лише англійська (з виправленнями).
-- **Жодного ризику для калібрування.** Мод не додає записів у флеш і не змінює
-  в RAM поля, які заводська прошивка зберігає при вимкненні. Усі варіанти
-  поведінки задаються при збірці.
-- Виняток (рішення власника 2026-11-30): поля налаштувань генератора +0x450..+0x459
-  (не калібрування) — лише через ті самі дії, що й заводські екранні кнопки, у заводських межах.
-- Виняток (рішення власника 2026-12-02): біти 4–6 заводського байта щупа S+0x106 тримають
-  останню функцію мультиметра (модуль `dmm-remember`). Заводські біти щупа 0–3 і біт 7 мод не
-  змінює. Див. «Повернення на заводську прошивку».
+## Rules of the mod
 
-| # | Функція | Статус |
-|---|---|---|
-| 1 | Коротке натискання живлення = Back (мультиметр/генератор → осцилограф, закрити панель; перші 2 с після старту ігнорується) | `power-back`, тести ✓, прилад ✓ |
-| 2 | DDS: коротке — мультиметр, довге — генератор, повтор — осцилограф | `dds-key`, тести ✓, прилад ✓ |
-| 3 | Старт у мультиметрі (після скидання до заводських — перший старт в осцилографі) | `boot-dmm`, тести ✓, прилад ✓ |
-| 4 | Мультиметр пам'ятає останню функцію після вимкнення (без нового запису у флеш) | `dmm-remember` (потрібен `probe-ext`), тести ✓, прилад ✓ |
-| 5 | Мультиметр: функції великою ручкою (Trigger), зупинка на краях | `knobs`, тести ✓, прилад ✓ |
-| 6 | Мультиметр: REL (довге Run) | `rel` (код giray), тести ✓, прилад ✓ |
-| 7 | Осцилограф: щуп ×20 (панель Vertical: «1X 10X 100X 20X»; до вимкнення) | `probe-ext`, тести ✓, прилад ✓ |
-| 8 | Осцилограф: кліщі 100/10/1 мВ/А, показ в амперах (рядок «Clamp»; до вимкнення) | `probe-ext`, тести ✓, прилад ✓ |
-| 9 | Генератор: Vertical — частота (натискання — крок, видно на екрані), Horizontal — амплітуда, Trigger — заповнення (Square) | `knobs`, тести ✓, прилад ✓ |
-| + | Звук у режимі діода (< 0,05 В), «OL» замість «.OL» | `dmm-diode`, тести ✓, прилад ✓ |
-| + | Батарея у відсотках (крива UA 1.6, згладжування) | `battery-pct` + `ram-init`, тести ✓, прилад ✓ |
-| + | Показання мультиметра на ПК (Windows): живий вигляд, стрілка, графік, запис CSV | `dmm-stream` (giray) + `tools/host/dmm-panel/`, тести ✓, прилад ✓ |
-| + | Лише англійська (виправлені тексти, без китайської), меню в 2 рядки | `lang-en` (інструмент giray), тести ✓, прилад ✓ |
-| + | Бекап блоку налаштувань (флеш 0x11000) у файл (лише читання) | `cfg-dump` + `tools/host/cfg_dump.py`, тести ✓, прилад ✓ |
+- **No risk to calibration.** The mod adds no flash writes. It does not change the RAM fields that
+  the stock firmware saves at power-off. There are two exceptions:
+  - the generator settings +0x450..+0x459, changed only through the stock on-screen actions and limits;
+  - bits 4-6 of the stock probe byte S+0x106, which keep the last multimeter function
+    (module `dmm-remember`, see [Going back to the stock firmware](#going-back-to-the-stock-firmware)).
+- English only. Both language settings show English.
+- All behavior is fixed at build time. One module per feature.
 
-Побажання 4 спершу зняли, бо окремий запис у флеш заборонений. З 2026-12-02 функція зберігається
-у вільних бітах байта, який прилад і так записує при вимкненні (виняток вище).
+## Features
 
-## Повернення на заводську прошивку (або на інший мод)
+All features are tested in an emulator and on the device.
 
-Модуль `dmm-remember` лишає останню функцію мультиметра в бітах 4–6 байта щупа S+0x106 у
-збережених налаштуваннях. Ці біти переживають перепрошивку. Наш мод їх ігнорує, а заводська
-прошивка на плашці каналу CH2 (підпис щупа й поділки) читає байт цілком. Із зайвими бітами
-вона візьме рядок не з тієї таблиці: сміття в підписі CH2, у гіршому разі зависання.
+| Feature | Module |
+|---|---|
+| Short press of the power key = Back (multimeter or generator to the scope, closes an open panel) | `power-back` |
+| DDS key: short press = multimeter, long press = generator, again = scope | `dds-key` |
+| The device starts in the multimeter | `boot-dmm` |
+| The multimeter remembers its last function after power-off | `dmm-remember` (needs `probe-ext`) |
+| Multimeter: the large knob selects the function, its press toggles AC/DC | `knobs` |
+| Multimeter: relative mode REL (long press of Run) | `rel` (code by giray) |
+| Multimeter: beep in diode mode below 0.05 V, "OL" instead of ".OL" | `dmm-diode` |
+| Scope: x20 probe and current clamps 100/10/1 mV/A with readouts in amps (Vertical panel) | `probe-ext` |
+| Generator: one knob per parameter (frequency with a selectable step, amplitude, duty) | `knobs` |
+| Battery in percent instead of the icon | `battery-pct` + `ram-init` |
+| Corrected English texts, no Chinese, stock two-row menu | `lang-en` (tool by giray) |
+| Multimeter readings on a PC: live view, gauge, chart, CSV recording | `dmm-stream` (code by giray) + [dmm-panel](tools/host/dmm-panel/README.md) |
+| Read-only backup of the settings block to a file | `cfg-dump` + dmm-panel or `tools/host/cfg_dump.py` |
 
-**Перед тим як прошити заводську прошивку чи інший мод:**
+The probe modes x20 and clamps are kept only until power-off. After power-on the channel uses its
+saved stock probe X1, X10 or X100.
 
-1. На сторінці мультиметра виберіть **Auto** (перша іконка): функція 0 обнуляє біти.
-2. Вимкніть прилад довгим натисканням живлення, щоб налаштування збереглися.
-3. Тепер можна прошивати.
+## Build
 
-**Якщо вже прошили й бачите сміття на CH2:** найбезпечніше — знову прошити цей мод, виконати
-кроки 1–2 і тоді повернутися на заводську. Інший шлях — Settings → Factory Reset у заводській
-прошивці: воно обнуляє байт щупа разом з усіма налаштуваннями. Чи зачіпає скидання таблиці
-калібрування осцилографа, не перевірено, тож спершу зробіть бекап (`tools/host/cfg_dump.py`).
+You need Python 3, the stock file and Git Bash (or another POSIX shell).
 
-## Збірка
+1. Put the stock file into `firmware/stock/2D15P_V2.7.0.7_260826.bin`.
+2. Install the tools:
 
-```bash
-S=firmware/stock/2D15P_V2.7.0.7_260826.bin
-tools/.venv/Scripts/python tools/build.py $S firmware/work/out/2D15P_V2.7.0.7_260826.bin firmware/modules/*.json
-tools/.venv/Scripts/python tools/bps_make.py $S firmware/work/out/2D15P_V2.7.0.7_260826.bin firmware/work/out/mod.bps
+   ```bash
+   python -m venv tools/.venv
+   tools/.venv/Scripts/python -m pip install -r requirements-dev.txt
+   ```
+
+3. Run the tests:
+
+   ```bash
+   tools/.venv/Scripts/python -m pytest
+   ```
+
+4. Build the image and a BPS patch:
+
+   ```bash
+   S=firmware/stock/2D15P_V2.7.0.7_260826.bin
+   tools/.venv/Scripts/python tools/build.py $S firmware/work/out/2D15P_V2.7.0.7_260826.bin firmware/modules/*.json
+   tools/.venv/Scripts/python tools/bps_make.py $S firmware/work/out/2D15P_V2.7.0.7_260826.bin firmware/work/out/mod.bps
+   ```
+
+To leave a feature out, do not pass its module to `tools/build.py`.
+
+## Flash
+
+1. Make sure the recovery bootloader works on your device. Turn the device off, hold the large knob
+   and press the power key briefly. The device shows a USB drive. Turn it off again.
+2. On the device, open Menu > USB Sharing > ON.
+3. Copy `2D15P_V2.7.0.7_260826.bin` into the `Upgrade file` folder on the USB drive.
+   The file name must not change.
+4. Eject the drive, then turn the device off and on.
+
+If the device does not start, use the recovery bootloader from step 1 and copy the stock file.
+
+## Going back to the stock firmware
+
+The module `dmm-remember` keeps the multimeter function in bits 4-6 of the saved probe byte.
+These bits stay in the saved settings after you flash another firmware. The stock firmware reads
+this byte without a mask on the CH2 channel plate. It can then show garbage there.
+
+Before you flash the stock firmware or another mod:
+
+1. In the multimeter, select **Auto** (the first icon). This sets the bits to zero.
+2. Turn the device off with a long press of the power key, so that the settings are saved.
+3. Flash the other firmware.
+
+If you see garbage on the CH2 plate after the change, flash this mod again and do steps 1-3.
+
+## Safety checks in the tests
+
+- `tests/test_fw_patch.py`: a patch applies only to the stock CRC, and the length does not change.
+- `tests/test_flash_guard.py`: the changed bytes do not refer to the save function 0x31DF0,
+  the flash ROM API or the settings block 0x11000.
+- `tests/test_saved_fields.py`: the list of RAM fields that 0x31DF0 saves, found by running it
+  in an emulator.
+- `tests/ram_guard.py`: each emulator test of new code checks that no saved field is written.
+
+These checks see only direct references and the code paths that the emulator runs.
+
+Never send `CAL:` commands to the USB port of the device.
+
+## Repository layout
+
+```
+firmware/modules/      one JSON file per feature (MCU addresses, patches, code)
+tools/                 build, emulator, checks, giray's tools; tools/host: PC programs
+tests/                 pytest and node tests
+backup/                settings backups of the author's device
+docs/superpowers/      design, plan and decision log of the last stage
+notes/findings.md      reverse-engineering notes (in English)
+notes/giray/           giray's lab notebook (GPL-3.0)
+reference/giray/       giray's patch sets as a reference (GPL-3.0)
 ```
 
-Модуль — `firmware/modules/<name>.json` з адресами MCU; код у ділянці 0x66600..0x6C249
-(0x66000..0x664F0 займає код giray). Китайської мови в моді немає (`lang-en`): обидва значення
-мови показують англійську, тож гліфи ієрогліфів вільні під код і тексти. `probe-ext.json`
-генерує `tools/gen_probe_ext.py`, `lang-en.json` — `tools/lang_build.py STOCK en --module ...`.
+Most project documents (HANDOFF.md, README.uk.md, the design and the plan) are in Ukrainian.
 
-## Показання на ПК
+## Credits and license
 
-Сторінка `tools/host/dmm-panel/index.html` (Edge або Chrome, відкривається подвійним клацанням):
-великі цифри, стрілка, MIN/MAX/AVG, графік, запис у CSV, англійська й українська.
-Потрібен модуль `dmm-stream`. Інструкція: [tools/host/dmm-panel/README.md](tools/host/dmm-panel/README.md).
+- [giray/fnirsi-2d15p-mod](https://github.com/giray/fnirsi-2d15p-mod) (GPL-3.0): tools
+  (`fw_patch`, `fw_xref`, `bps_*`, `lang_build.py`, `fw_font.py`), language data, the REL and
+  reading-stream modules, the lab notebook. Commit `ea5b73d`.
+- [AxonixDev/FNIRSI-2D15P-UA](https://github.com/AxonixDev/FNIRSI-2D15P-UA) (GPL-3.0): ideas
+  (diode beep, "OL", battery percent, generator knobs) and the battery discharge curve.
+- [ShoorupA/FNIRSI-2D15P-Community](https://github.com/ShoorupA/FNIRSI-2D15P-Community): ideas only.
 
-## Бекап калібрування
-
-Модуль `cfg-dump` додає до USB-порту приладу запит `CFG?NN`: прилад **лише читає**
-блок налаштувань (флеш 0x11000, 4 КБ) і віддає його по 16 байтів.
-
-Що в блоці: усе, що заводська прошивка зберігає при вимкненні, зокрема 642 Б
-(struct +0x138..+0x3B9), які giray вважає таблицями калібрування осцилографа (не перевірено).
-**Калібрування мультиметра, найімовірніше, сюди не входить**: мікросхема мультиметра сама
-повідомляє стан «CAL» (таблиця 0x5A3C4), тобто, ймовірно, тримає калібрування в собі
-або в окремій пам'яті. Не вважати файл повною копією калібрування мультиметра.
-
-1. Прошити образ із `cfg-dump` (найобережніше — образ лише з цим модулем:
-   `tools/build.py <stock> <out> firmware/modules/cfg-dump.json`).
-2. На приладі USB Sharing вимкнено; підключити USB — з'явиться COM-порт.
-3. `pip install -r tools/host/requirements.txt`, потім
-   `python tools/host/cfg_dump.py` (або `--port COM5`).
-4. Програма читає блок двічі, звіряє, зберігає `2D15P-config-<дата>.bin` і друкує CRC32/SHA-256.
-   Файл зберігати в надійному місці. Програма надсилає лише `*IDN?` і `CFG?NN`.
-
-Записати бекап назад у прилад цей мод не вміє (свідомо).
-
-## Структура
-
-```
-firmware/stock/        заводський .bin (не в git, тільки читання)
-firmware/work/         зібрані образи, xref.json (не в git)
-tools/                 fw_patch, bps_*, fw_inspect, fw_xref (giray); fwemu, flash_guard, saved_fields (наші)
-tests/                 pytest: патчі, емулятор, захист калібрування
-reference/giray/       патчі giray як еталон (GPL-3.0)
-notes/giray/           лабораторний журнал giray (GPL-3.0)
-notes/findings.md      наші знахідки
-```
-
-## Команди
-
-```bash
-python -m venv tools/.venv
-tools/.venv/Scripts/python -m pip install -r requirements-dev.txt
-tools/.venv/Scripts/python -m pytest                       # усі тести
-
-tools/.venv/Scripts/python tools/fw_patch.py firmware/stock/2D15P_V2.7.0.7_260826.bin <set.json> --dry-run
-tools/.venv/Scripts/python tools/flash_guard.py firmware/stock/<stock.bin> <patched.bin>
-tools/.venv/Scripts/python tools/saved_fields.py firmware/stock/<stock.bin>
-tools/.venv/Scripts/python tools/fw_xref.py firmware/stock/<stock.bin> --build   # потім --func ADDR
-```
-
-## Тести і захист калібрування
-
-- `tests/test_fw_patch.py` — патч накладається лише на заводський CRC, довжина не змінюється.
-- `tests/test_flash_guard.py` — змінені байти не посилаються на функцію збереження
-  0x31DF0, ROM-API флешу (0x110004xx) і блок налаштувань (0x11000).
-- `tests/test_saved_fields.py` — перелік полів RAM, які заводська 0x31DF0 зберігає у
-  флеш (з калібруванням: struct +0x138..+0x3B9). Отримано запуском 0x31DF0 в емуляторі.
-- `tests/ram_guard.py` — кожен тест нового коду в емуляторі перевіряє:
-  `saved_writes(emu, saved_fields(stock)) == []`.
-
-Межі: перевірки бачать лише прямі посилання і шляхи, які пройшов емулятор.
-Точки підключення до заводського коду додатково перевіряємо вручну.
-
-## Безпека
-
-Правила прошивки — у [notes/giray/flashing.md](notes/giray/flashing.md) і SAFETY.md giray.
-Головне: перед першою прошивкою моду перевірити аварійне відновлення
-(вимкнути, затиснути велику ручку, коротко натиснути живлення → USB-диск).
-Ніколи не надсилати в USB-порт команди `CAL:`.
-
-## Подяки і ліцензія
-
-- [giray/fnirsi-2d15p-mod](https://github.com/giray/fnirsi-2d15p-mod) (GPL-3.0):
-  інструменти (зокрема `lang_build.py`, `fw_font.py` і мовні дані `lang/`), модулі REL і потоку
-  показань, лабораторний журнал. Коміт `ea5b73d`.
-- [AxonixDev/FNIRSI-2D15P-UA](https://github.com/AxonixDev/FNIRSI-2D15P-UA) (GPL-3.0):
-  ідеї (звук діода, «OL», батарея у відсотках, генератор енкодерами).
-- [ShoorupA/FNIRSI-2D15P-Community](https://github.com/ShoorupA/FNIRSI-2D15P-Community):
-  лише ідеї (ліцензії немає).
-
-Ліцензія: **GPL-3.0** ([LICENSE](LICENSE)).
+License: **GPL-3.0** ([LICENSE](LICENSE)).
