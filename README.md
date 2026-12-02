@@ -114,7 +114,8 @@ tools/.venv/Scripts/python tools/fw_xref.py firmware/stock/<stock.bin> --build  
 ## Подяки і ліцензія
 
 - [giray/fnirsi-2d15p-mod](https://github.com/giray/fnirsi-2d15p-mod) (GPL-3.0):
-  інструменти, патчі-еталони, лабораторний журнал. Коміт `ea5b73d`.
+  інструменти (зокрема `lang_build.py`, `fw_font.py` і мовні дані `lang/`), модулі REL і потоку
+  показань, лабораторний журнал. Коміт `ea5b73d`.
 - [AxonixDev/FNIRSI-2D15P-UA](https://github.com/AxonixDev/FNIRSI-2D15P-UA) (GPL-3.0):
   ідеї (звук діода, «OL», батарея у відсотках, генератор енкодерами).
 - [ShoorupA/FNIRSI-2D15P-Community](https://github.com/ShoorupA/FNIRSI-2D15P-Community):
