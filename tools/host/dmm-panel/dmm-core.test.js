@@ -105,3 +105,18 @@ test('range of many values without spreading them into a call', () => {
   assert.deepEqual(range(big), [1, 299999]);
   assert.equal(range([{ v: null }]), null);
 });
+
+test('change filter: writes changes, and at least one row per second', () => {
+  const { ChangeFilter } = require('./dmm-core.js');
+  const f = new ChangeFilter(1000);
+  const r = s => parseLine(s);
+  assert.equal(f.accept(0, r('DMM,DCV,1.000,V,0')), true);        // first
+  assert.equal(f.accept(10, r('DMM,DCV,1.000,V,0')), false);      // repeat
+  assert.equal(f.accept(20, r('DMM,DCV,1.001,V,0')), true);       // value
+  assert.equal(f.accept(30, r('DMM,DCV,1.001,V,1')), true);       // HOLD
+  assert.equal(f.accept(40, r('DMM,DCV,1.001,mV,1')), true);      // unit
+  assert.equal(f.accept(50, r('DMM,ACV,1.001,mV,1')), true);      // function
+  assert.equal(f.accept(1049, r('DMM,ACV,1.001,mV,1')), false);
+  assert.equal(f.accept(1050, r('DMM,ACV,1.001,mV,1')), true);    // keep-alive after 1 s
+  assert.equal(f.accept(1060, r('DMM,ACV,1.001,mV,1')), false);
+});

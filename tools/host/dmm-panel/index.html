@@ -113,7 +113,7 @@
 <script src="dmm-core.js"></script>
 <script>
 'use strict';
-const { FN_NAMES, parseLine, LineSplitter, gaugeScale, Stats, Recorder, range } = DmmCore;
+const { FN_NAMES, parseLine, LineSplitter, gaugeScale, Stats, Recorder, range, ChangeFilter } = DmmCore;
 
 // ---------- language ----------
 const I18N = {
@@ -174,7 +174,7 @@ function eng(v, base) {
 }
 
 // ---------- state ----------
-let port = null, reader = null, recorder = null, recStart = 0, last = null, lastAt = 0, ident = '';
+let port = null, reader = null, recorder = null, recFilter = null, recStart = 0, last = null, lastAt = 0, ident = '';
 let curFn = null, curBase = null, scaleMax = 1, win = 60;
 const stats = new Stats();
 let hist = [];
@@ -226,7 +226,7 @@ function onReading(r) {
   if (key !== tickKey) { tickKey = key; drawTicks(scale, r.unit); }
   setNeedle(r.value === null ? (r.text === 'OL' ? 1 : 0) : (r.value - scale.min) / (scale.max - scale.min));
   $('smin').textContent = eng(stats.min, base); $('smax').textContent = eng(stats.max, base); $('savg').textContent = eng(stats.avg, base);
-  if (recorder) recorder.write(new Date().toISOString(), r);
+  if (recorder && recFilter.accept(Date.now(), r)) recorder.write(new Date().toISOString(), r);
   if (hintKey === 'waiting' || hintKey === 'hello') setHint('');
 }
 $('reset').addEventListener('click', () => { stats.reset(); hist = []; ['smin', 'smax', 'savg'].forEach(id => { $(id).textContent = '—'; }); });
@@ -355,7 +355,7 @@ async function startRecording() {
       writable = await h.createWritable();
     } catch (e) { return; }                                     // picker cancelled
   } else writable = memoryWritable(name);
-  recorder = new Recorder(writable); recStart = Date.now();
+  recorder = new Recorder(writable); recFilter = new ChangeFilter(1000); recStart = Date.now();
   $('record').classList.add('on'); $('record').firstElementChild.textContent = t('stop');
 }
 async function stopRecording() {

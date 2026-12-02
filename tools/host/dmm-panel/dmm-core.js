@@ -102,6 +102,19 @@
     }
   }
 
+  // The device sends a line every ~10 ms, mostly repeats: record a row when the reading changes
+  // (value text, unit, function or HOLD), and at least one row per keepAliveMs.
+  class ChangeFilter {
+    constructor(keepAliveMs = 1000) { this.keepAliveMs = keepAliveMs; this.last = null; this.at = 0; }
+    accept(nowMs, r) {
+      const key = [r.fn, r.text, r.unit, r.hold].join('|');
+      if (key === this.last && nowMs - this.at < this.keepAliveMs) return false;
+      this.last = key;
+      this.at = nowMs;
+      return true;
+    }
+  }
+
   // [min, max] of the non-null .v values (a loop: spreading 100k+ values into Math.min throws)
   function range(points) {
     let lo = Infinity, hi = -Infinity;
@@ -113,7 +126,7 @@
     return lo === Infinity ? null : [lo, hi];
   }
 
-  const api = { FN_NAMES, parseLine, LineSplitter, gaugeScale, Stats, csvHeader, csvRow, Recorder, range };
+  const api = { FN_NAMES, parseLine, LineSplitter, gaugeScale, Stats, csvHeader, csvRow, Recorder, range, ChangeFilter };
   if (typeof module === 'object' && module.exports) module.exports = api;
   else root.DmmCore = api;
 })(this);
