@@ -291,3 +291,14 @@ Addresses are MCU addresses (file offset + 0x11000). Stock V2.7.0.7, CRC32 B43E8
   once; C1 'X20 200V', Vrms/Vp-p 333.33mV -> 6.67V; 10mV/A: '1KA', Vrms/Vp-p 33.33A, trigger level
   '-66.67A'; 1X returns to 'X1 10V' and mV. Bug: '10mV/A' wrapped onto the V/div line of the plate
   (field 30 px) -> field widened to 46 px (centred), clamp labels in the 12 px font.
+- probe-ext fix on the device: plate labels '100mV/A' / '10mV/A' fit (12 px font, 46 px field);
+  10 mV/div -> '100mA' (100mV/A) and '1A' (10mV/A).
+- dmm-remember: Ω chosen, power off/on -> multimeter opens in Ω and the chip measures Ω (DM corner
+  0.16-0.17 Ω).
+- Backup from dmm-panel (after fixes): 'ERRERR' at CFG?28 = a command split at the device's 256-byte
+  command ring wrap; retried -> OK. backup/2D15P-config-20261202-145300.bin, CRC32 B4633041. cfg_dump.py
+  hung on the endless reading stream (*IDN? waited for 64 non-DMM bytes) -> DTR off + deadline.
+- Block bytes changed since the morning backup, mapped exactly (differential run of 0x31DF0):
+  0x10 S+0x18, 0x11 S+0x2C, 0x17 S+0x106 (0x10 = DMM function V in bits 4-6), 0x18 S+0x45,
+  0x1C9 S+0x458 / 0x1CC-0x1CE S+0x454.. (generator), 0x1E5-0x1EB S+0x21..0x27 (scope). Nothing in the
+  calibration tables S+0x138..0x3B9.
