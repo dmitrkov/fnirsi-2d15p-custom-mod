@@ -152,8 +152,121 @@ for site, target in ((0x2C32A, 0x673E0), (0x2C4EC, 0x67440)):
     hooks.append({'note': f'V/div label @0x{site:X} -> bl 0x{target:X}', 'addr': f'0x{site:X}',
                   'find': '51 f8 20 00', 'asm': f'bl #0x{target:x}'})
 
+# ---------------- Vertical panel: 'Probe: 1X 10X 100X 20X' + 'Clamp: 100mV/A 10mV/A 1mV/A' ----------------
+sys.path.insert(0, 'tools')
+import fw_font  # noqa: E402
+TW = lambda s: fw_font.text_width(fw_font.load(STOCK)[14], s)   # noqa: E731  font 0x20001074
+FONT14, B = 0x20001074, 0x2000326E
+ROW_Y, CLAMP_Y = 0xAA, 0xCC
+X100_X0 = 140                       # stock zone of 100X (x 140..181), from the stock touch map builder
+x20 = X100_X0 + TW('100X') + 0x12   # same spacing rule as the stock buttons
+buttons = [(0x91, 1, '20X', x20, ROW_Y)]
+x = 68                              # = stock 1X x
+for zid, mode, label in ((0x92, 2, '100mV/A'), (0x93, 3, '10mV/A'), (0x94, 4, '1mV/A')):
+    buttons.append((zid, mode, label, x, CLAMP_Y))
+    x += TW(label) + 0x12
+assert x < 292                      # right column (BW / Coupling) starts at x = 0x124
+
+P = 0x674A0                         # panel data: handler table, touch records, strings
+HTAB, RECS, PSTR = P, P + 0x10, P + 0x38
+H = {0x91: 0x677A0, 0x92: 0x677A4, 0x93: 0x677A8, 0x94: 0x677AC}
+pdata = b''.join(struct.pack('<I', H[zid] | 1) for zid, *_ in buttons)
+pdata += b''.join(struct.pack('<4HBB', bx, by, bx + TW(lb) + 0xB, by + 0x17, zid, 0)
+                  for zid, _, lb, bx, by in buttons)
+assert P + len(pdata) == PSTR
+pstr = {}
+for s in ('20X', 'Clamp:'):
+    pstr[s] = P + len(pdata)
+    pdata += s.encode() + b'\0'
+assert P + len(pdata) <= 0x67500
+
+CODE[0x67500] = ('probe_highlight', 'stock button highlight: S+0x106, or 0xFF (no stock button selected) when our '
+                 'mode is set for channel r1',
+                 f'movw r0, {lo(S_PROBE)}; movt r0, {hi(S_PROBE)}; ldrb r0, [r0]; movw r2, {lo(MODE)}; '
+                 f'movt r2, {hi(MODE)}; ldrb r2, [r2, r1]; cmp r2, #0; beq done; movs r0, #0xff; done: bx lr')
+CODE[0x67520] = ('panel_button', 'button r0 = x, r1 = y, r2 = w, r3 = text; sl = selected, fp = channel enabled; '
+                 'as the stock buttons: rect + text (font 0x20001074) + strike when disabled',
+                 f'push {{r4, r5, r6, r7, r8, lr}}; sub sp, #24; movw r4, {lo(S)}; movt r4, {hi(S)}; '
+                 f'mov r5, r0; mov r6, r1; mov r7, r2; mov r8, r3; movw r0, #0xffff; cmp.w sl, #0; beq plain; '
+                 f'ldrb.w r1, [r4, #0xe2b]; ldrb.w r2, [r4, #0xe35]; movw r3, #0xab30; movt r3, #7; '
+                 f'add.w r3, r3, r1, lsl #2; ldrh.w r0, [r3, r2, lsl #1]; '
+                 f'plain: str r0, [sp, #4]; movs r0, #2; str r0, [sp]; movs r0, #0; str r0, [sp, #8]; '
+                 f'str r0, [sp, #12]; mov r0, r5; mov r1, r6; mov r2, r7; movs r3, #0x18; bl #0x2fb14; '
+                 f'str.w r8, [sp]; movw r0, {lo(FONT14)}; movt r0, {hi(FONT14)}; str r0, [sp, #4]; '
+                 f'movw r0, #0xffff; str r0, [sp, #8]; movs r0, #1; str r0, [sp, #12]; mov r0, r5; mov r1, r6; '
+                 f'mov r2, r7; movs r3, #0x18; bl #0x1984c; cmp.w fp, #0; bne done; mov r0, r5; mov r1, r6; '
+                 f'add.w r2, r5, r7; subs r2, #1; add.w r3, r6, #0x17; bl #0x2ebc8; '
+                 f'done: add sp, #24; pop {{r4, r5, r6, r7, r8, pc}}')
+CODE[0x675C0] = ('panel_disabled', 'exit for a disabled channel: the stock strike of Coupling, then our rows',
+                 'bl #0x2ebc8; b #0x675d0')
+draw = [f'movw r4, {lo(S)}', f'movt r4, {hi(S)}', 'ldrb.w r6, [r4, #0xe35]', f'movw r7, {lo(MODE)}',
+        f'movt r7, {hi(MODE)}', 'ldrb r7, [r7, r6]', 'ldrb r0, [r4, #0xa]', 'adds r1, r6, #1', 'mov.w fp, #0',
+        'tst r0, r1', 'beq en', 'mov.w fp, #1', 'en: nop']
+for k, (zid, mode, label, bx, by) in enumerate(buttons):
+    text = pstr['20X'] if label == '20X' else where[label]
+    draw += [f'movs r0, #0', f'cmp r7, #{mode}', f'bne s{k}', 'movs r0, #1', f's{k}: mov sl, r0',
+             f'movs r0, #{bx}', f'movs r1, #{by}', f'movs r2, #{TW(label) + 0xC}', f'movw r3, {lo(text)}',
+             f'movt r3, {hi(text)}', 'bl #0x67520']
+    if k == 0:                                           # 'Clamp:' label, as the stock 'Probe:' label
+        draw += [f'movw r0, {lo(pstr["Clamp:"])}', f'movt r0, {hi(pstr["Clamp:"])}', 'str r0, [sp]',
+                 f'movw r0, {lo(FONT14)}', f'movt r0, {hi(FONT14)}', 'str r0, [sp, #4]', 'movw r0, #0xffff',
+                 'str r0, [sp, #8]', 'movs r0, #2', 'str r0, [sp, #12]', 'movs r0, #0xc',
+                 f'movs r1, #{CLAMP_Y - 2}', 'movs r2, #46', 'movs r3, #0x1c', 'bl #0x1984c']
+draw += ['add sp, #0x24', 'pop.w {r4, r5, r6, r7, r8, sb, sl, fp, pc}']
+CODE[0x675D0] = ('panel_rows', 'draw 20X and the Clamp row, then return from 0x23018', '; '.join(draw))
+CODE[0x67720] = ('touch_records', 'append our 4 zones (records 22..25) before the catch-all, return from 0x4D3F0',
+                 f'movw r0, {lo(RECS)}; movt r0, {hi(RECS)}; movw r1, {lo(B + 0xA + 220)}; '
+                 f'movt r1, {hi(B + 0xA + 220)}; movs r2, #10; copy: ldr r3, [r0], #4; str r3, [r1], #4; '
+                 f'subs r2, #1; bne copy; add sp, #0x14; pop.w {{r4, r5, r6, r7, r8, sb, sl, fp, pc}}')
+CODE[0x67760] = ('touch_dispatch', 'ids 0x91..0x94 -> our handlers, others -> stock table 0x55418',
+                 f'sub.w r1, r0, #0x91; cmp r1, #4; blo ours; movw r1, #0x5418; b #0x4414c; '
+                 f'ours: movw r0, {lo(HTAB)}; movt r0, {hi(HTAB)}; ldr.w r0, [r0, r1, lsl #2]; blx r0; '
+                 f'b #0x44156')
+for zid, addr in H.items():
+    mode = dict((z, m) for z, m, *_ in buttons)[zid]
+    CODE[addr] = (f'set_mode_{mode}', f'touch id 0x{zid:X}', f'movs r0, #{mode}; b #0x677b0')
+CODE[0x677B0] = ('set_mode', 'r0 = mode for the panel channel S[0xE35] (if enabled); S+0x441 = 0xFF '
+                 '(recompute measurements); redraw the channel plate',
+                 f'movw ip, {lo(S)}; movt ip, {hi(S)}; ldrb.w r1, [ip, #0xe35]; ldrb.w r2, [ip, #0xa]; '
+                 f'lsrs r2, r1; lsls r2, r2, #0x1f; beq done; movw r2, {lo(MODE)}; movt r2, {hi(MODE)}; '
+                 f'strb r0, [r2, r1]; movs r2, #0xff; strb.w r2, [ip, #0x441]; adds r0, r1, #7; '
+                 f'b #0x13c84; done: bx lr')
+CODE[0x677F0] = ('clear_mode', 'stock 1X/10X/100X pressed: clear our mode of the panel channel (if set and enabled)',
+                 f'movw ip, {lo(S)}; movt ip, {hi(S)}; ldrb.w r1, [ip, #0xe35]; ldrb.w r2, [ip, #0xa]; '
+                 f'lsrs r2, r1; lsls r2, r2, #0x1f; beq done; movw r2, {lo(MODE)}; movt r2, {hi(MODE)}; '
+                 f'ldrb r3, [r2, r1]; cmp r3, #0; beq done; movs r3, #0; strb r3, [r2, r1]; movs r3, #0xff; '
+                 f'strb.w r3, [ip, #0x441]; adds r0, r1, #7; b #0x13c84; done: bx lr')
+STOCK_PROBE_HANDLERS = {0x5547C: 0x49C04, 0x55480: 0x49C40, 0x55484: 0x49C88}
+for k, (slot, fn) in enumerate(STOCK_PROBE_HANDLERS.items()):
+    CODE[0x67830 + 0x10 * k] = (f'stock_probe_{k}', f'clear our mode, then the stock handler 0x{fn:X}',
+                                f'push {{r4, lr}}; bl #0x677f0; pop.w {{r4, lr}}; b #0x{fn:x}')
+    assert struct.unpack_from('<I', STOCK, slot - 0x11000)[0] == fn | 1
+    hooks.append({'note': f'handler slot 0x{slot:X}: 0x{fn | 1:X} -> stock_probe_{k}', 'addr': f'0x{slot:X}',
+                  'find': hx(struct.pack('<I', fn | 1)), 'replace': hx(struct.pack('<I', (0x67830 + 0x10 * k) | 1))})
+
+for site in (0x232E2, 0x233BE, 0x2349A):
+    assert ins(site).mnemonic == 'ldrb.w' and ins(site).op_str.endswith('#0x106]')
+    hooks.append({'note': f'panel highlight @0x{site:X}: ldrb.w r0,[S,#0x106] -> bl probe_highlight',
+                  'addr': f'0x{site:X}', 'find': hx(stock_bytes(site, 4)), 'asm': 'bl #0x67500'})
+hooks += [
+    {'note': 'panel frame height 0xAE -> 0xD0 (one row more)', 'addr': '0x23038', 'find': 'ae 23', 'replace': 'd0 23'},
+    {'note': 'panel exit (channel enabled) @0x236C2: itt ne; addne sp; popne -> beq stock strike path; b.w panel_rows',
+     'addr': '0x236C2', 'find': '1c bf 09 b0 bd e8 f0 8f', 'asm': 'beq #0x236ca; b #0x675d0; nop'},
+    {'note': 'panel exit (channel disabled) @0x236E6: add sp; pop; b.w 0x2EBC8 -> b.w panel_disabled',
+     'addr': '0x236E6', 'find': '09 b0 bd e8 f0 4f 0b f0 6c ba', 'asm': 'b #0x675c0; nop; nop; nop'},
+    {'note': 'touch map: 23 -> 27 records', 'addr': '0x4D404', 'find': '17 20', 'replace': '1b 20'},
+    {'note': 'touch map catch-all y1 0xCB -> 0xED (taller panel)', 'addr': '0x4D820', 'find': 'cb 21',
+     'replace': 'ed 21'},
+    {'note': 'touch map end @0x4D828: add sp; pop -> b.w touch_records', 'addr': '0x4D828',
+     'find': '05 b0 bd e8 f0 8f', 'asm': 'b #0x67720; nop'},
+    {'note': 'touch dispatch @0x44148: movw r1,#0x5418 -> b.w touch_dispatch', 'addr': '0x44148',
+     'find': '45 f2 18 41', 'asm': 'b #0x67760'},
+]
+
 patches = hooks + [{'note': 'probe-ext data @0x67000: exponents, label/unit pointer tables, strings',
-                    'addr': f'0x{DATA:X}', 'cave': True, 'replace': hx(data)}]
+                    'addr': f'0x{DATA:X}', 'cave': True, 'replace': hx(data)},
+                   {'note': f'panel data @0x{P:X}: handler table (ids 0x91..0x94), touch records, strings',
+                    'addr': f'0x{P:X}', 'cave': True, 'replace': hx(pdata)}]
 for addr, (name, note, asm) in sorted(CODE.items()):
     patches.append({'note': f'{name} @0x{addr:X}: {note}', 'addr': f'0x{addr:X}', 'cave': True, 'asm': asm})
 
