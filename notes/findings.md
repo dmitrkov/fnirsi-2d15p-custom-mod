@@ -122,7 +122,7 @@ Addresses are MCU addresses (file offset + 0x11000). Stock V2.7.0.7, CRC32 B43E8
 - **Backup taken:** tools/host/cfg_dump.py --port COM8 twice -> identical,
   4096 B, CRC32 CF8B2431, SHA-256 849794e9...a9ed, magic 0x55. Data in the
   first 0x400 B (the 1 KB save buffer), rest 0xFF. Files in
-  firmware/work/backup/ (not in git).
+  backup/ (in git since 2026-12-02).
 - Full mod flashed (CRC32 28326673): boots into the DMM, "< Back" drawn
   (giray boot-draw fix works). Large knob on the DMM page: clockwise ->
   next icon to the right, stops at Auto and A. **Event 26 = clockwise
