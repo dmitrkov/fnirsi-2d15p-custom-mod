@@ -302,3 +302,5 @@ Addresses are MCU addresses (file offset + 0x11000). Stock V2.7.0.7, CRC32 B43E8
   0x10 S+0x18, 0x11 S+0x2C, 0x17 S+0x106 (0x10 = DMM function V in bits 4-6), 0x18 S+0x45,
   0x1C9 S+0x458 / 0x1CC-0x1CE S+0x454.. (generator), 0x1E5-0x1EB S+0x21..0x27 (scope). Nothing in the
   calibration tables S+0x138..0x3B9.
+- Regression on stage 6 (06A37136): DDS, Back, knobs (DMM function, AC/DC press, generator), REL — OK.
+  Stage 6 confirmed on the device.
