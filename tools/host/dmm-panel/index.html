@@ -45,7 +45,7 @@
   .chips { display:flex; gap:6px; min-height:24px; justify-content:center; }
   .chip { font-size:11px; padding:3px 9px; border-radius:99px; background:rgba(154,208,255,.15); color:#cfe6ff; }
   .chip.hold { background:rgba(255,205,90,.18); color:#ffe2a0; }
-  .hint { color:var(--muted); font-size:13px; margin-top:10px; min-height:18px; }
+  .hint { color:var(--muted); font-size:13px; margin-top:10px; min-height:18px; overflow-wrap:anywhere; user-select:text; }
   svg.gauge { width:100%; height:auto; display:block; }
   .needle { transition:transform .45s cubic-bezier(.3,1.6,.5,1); transform-origin:150px 160px; }
   .stats { display:grid; grid-template-columns:repeat(3,1fr) auto; gap:10px; align-items:end; margin-top:14px; }
@@ -393,37 +393,51 @@ async function ask(cmd) {
   }
   return backupBuf;
 }
-async function saveBlock(block, name) {
-  if (window.showSaveFilePicker) {
-    const h = await showSaveFilePicker({ suggestedName: name, types: [{ description: 'Binary', accept: { 'application/octet-stream': ['.bin'] } }] });
-    const w = await h.createWritable(); await w.write(block); await w.close();
-  } else {
-    const a = document.createElement('a');
-    a.href = URL.createObjectURL(new Blob([block])); a.download = name; a.click();
-    setTimeout(() => URL.revokeObjectURL(a.href), 5000);
-  }
+function download(block, name) {
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(new Blob([block], { type: 'application/octet-stream' })); a.download = name; a.click();
+  setTimeout(() => URL.revokeObjectURL(a.href), 5000);
 }
+function backupButton(text) { $('backup').textContent = text || t('backup'); }
 async function backup() {
   if (!port || backupBuf !== null) return;
+  const d = new Date(), p2 = v => String(v).padStart(2, '0');
+  const name = `2D15P-config-${d.getFullYear()}${p2(d.getMonth() + 1)}${p2(d.getDate())}-${p2(d.getHours())}${p2(d.getMinutes())}${p2(d.getSeconds())}.bin`;
+  // the browser opens the file chooser only right after the click: ask for the file first, then read
+  let handle = null;
+  if (window.showSaveFilePicker) {
+    try {
+      handle = await showSaveFilePicker({ suggestedName: name, types: [{ description: 'Binary', accept: { 'application/octet-stream': ['.bin'] } }] });
+    } catch (e) {
+      if (e && e.name === 'AbortError') return;                   // chooser cancelled
+      handle = null;                                              // not allowed here: fall back to a download
+    }
+  }
   $('backup').disabled = true;
   backupBuf = '';
+  let ok = false;
   try {
     await port.setSignals({ dataTerminalReady: false });       // dmm-stream sends readings only while DTR is set
     await sleep(300);
-    const block = await dumpConfig(ask, f => setHint('backingup', Math.round(f * 100) + ' %'));
-    const d = new Date(), p2 = v => String(v).padStart(2, '0');
-    const name = `2D15P-config-${d.getFullYear()}${p2(d.getMonth() + 1)}${p2(d.getDate())}-${p2(d.getHours())}${p2(d.getMinutes())}${p2(d.getSeconds())}.bin`;
-    await saveBlock(block, name);
+    const block = await dumpConfig(ask, f => {
+      const pct = Math.round(f * 100) + ' %';
+      backupButton(t('backup') + ' ' + pct); setHint('backingup', pct);
+    });
+    if (handle) { const w = await handle.createWritable(); await w.write(block); await w.close(); } else download(block, name);
     let sha = '';
     try {
       sha = Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256', block)), b => b.toString(16).padStart(2, '0')).join('');
     } catch (e) { /* no subtle crypto here */ }
-    setHint('backupdone', `${name}, CRC32 ${crc32(block).toString(16).toUpperCase().padStart(8, '0')}${sha ? ', SHA-256 ' + sha : ''}`);
+    setHint('backupdone', `${handle ? handle.name : name}, CRC32 ${crc32(block).toString(16).toUpperCase().padStart(8, '0')}${sha ? ', SHA-256 ' + sha : ''}`);
+    ok = true;
   } catch (e) {
+    console.error(e);
     setHint('backupfail', String(e.message || e));
   } finally {
     backupBuf = null;
     try { if (port) await port.setSignals({ dataTerminalReady: true }); } catch (e) { /* port gone */ }
+    backupButton(ok ? '✓ ' + t('backup') : '✗ ' + t('backup'));
+    setTimeout(() => backupButton(), 6000);
     if (port) $('backup').disabled = false;
   }
 }
