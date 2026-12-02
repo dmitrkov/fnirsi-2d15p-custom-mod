@@ -1,0 +1,18 @@
+{
+  "name": "ram-init",
+  "description": "Support for battery-pct and probe-ext: zero the mod's RAM 0x2000FF00..0x2000FF3F once at boot. That RAM is above the initial main stack top 0x2000FB30, so the C start-up code leaves it random after power-on. The settings init 0x36018 (called once) calls the battery routine 0x14B30 at 0x37A2A; that call goes through a cave that zeroes the region first.",
+  "patches": [
+    {
+      "note": "boot hook @0x37A2A: bl 0x14B30 -> bl ram_init (0x66F00)",
+      "addr": "0x37A2A",
+      "find": "dd f7 81 f8",
+      "asm": "bl #0x66f00"
+    },
+    {
+      "note": "ram_init @0x66F00: zero 0x2000FF00..0x2000FF3F, then the stock battery routine",
+      "addr": "0x66F00",
+      "cave": true,
+      "asm": "movw r0, #0xff00; movt r0, #0x2000; movs r1, #0; movs r2, #16; zero: str r1, [r0], #4; subs r2, #1; bne zero; b #0x14b30"
+    }
+  ]
+}

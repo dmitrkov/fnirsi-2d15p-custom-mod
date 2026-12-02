@@ -1,0 +1,454 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>2D15P Multimeter</title>
+<style>
+  :root {
+    --bg0:#0b0d18; --bg1:#121528; --bg2:#2a2350;
+    --glass:rgba(255,255,255,.06); --line:rgba(255,255,255,.10);
+    --fg:#e6e9ef; --muted:#a9b0d6; --soft:#c4c9ea;
+    --c1:#5fd0ff; --c2:#c98bff; --needle:#ff7ad9; --rec:#ff5d7a; --ok:#5fe0a8;
+  }
+  * { box-sizing:border-box; }
+  html, body { margin:0; min-height:100%; }
+  body { background:radial-gradient(120% 120% at 0% 0%, var(--bg2) 0%, var(--bg1) 45%, var(--bg0) 100%) fixed;
+         color:var(--fg); font-family:"Segoe UI Variable","Segoe UI",system-ui,sans-serif; }
+  .wrap { max-width:1180px; margin:0 auto; padding:18px 16px 32px; }
+  header { display:flex; flex-wrap:wrap; align-items:center; gap:10px; margin-bottom:16px; }
+  h1 { font-size:18px; font-weight:700; margin:0 12px 0 0; letter-spacing:.02em; }
+  h1 span { color:var(--muted); font-weight:500; }
+  .pill { font-size:12px; padding:4px 10px; border-radius:99px; background:var(--glass); border:1px solid var(--line); color:var(--soft); }
+  .pill.ok { color:var(--ok); border-color:rgba(95,224,168,.4); }
+  .spacer { flex:1; }
+  button { font:inherit; font-size:13px; color:var(--fg); background:rgba(154,208,255,.12); border:1px solid rgba(154,208,255,.3);
+           padding:7px 14px; border-radius:10px; cursor:pointer; transition:background .15s, border-color .15s; }
+  button:hover { background:rgba(154,208,255,.22); }
+  button:disabled { opacity:.4; cursor:default; }
+  button.rec.on { background:rgba(255,93,122,.2); border-color:rgba(255,93,122,.6); }
+  button.rec.on::before { content:"●"; color:var(--rec); margin-right:6px; animation:blink 1s infinite; }
+  .seg { display:inline-flex; border:1px solid var(--line); border-radius:10px; overflow:hidden; }
+  .seg button { border:0; border-radius:0; background:transparent; padding:6px 10px; }
+  .seg button.on { background:rgba(201,139,255,.25); }
+  .grid { display:grid; grid-template-columns:1fr 1.15fr; gap:14px; }
+  .tile { background:var(--glass); border:1px solid var(--line); border-radius:16px; padding:14px 16px; backdrop-filter:blur(8px); }
+  .lbl { font-size:11px; color:var(--muted); text-transform:uppercase; letter-spacing:.12em; }
+  .fn { font-size:15px; color:var(--soft); margin-top:4px; min-height:20px; }
+  .reading { display:flex; flex-direction:column; container-type:inline-size; }
+  .big { flex:1; display:flex; flex-direction:column; align-items:center; justify-content:center; text-align:center; }
+  .num { font-size:clamp(56px, 22cqi, 190px); font-weight:800; letter-spacing:-.03em; line-height:1;
+         background:linear-gradient(90deg, #9ad0ff, #c9a7ff); -webkit-background-clip:text; background-clip:text; color:transparent;
+         font-variant-numeric:tabular-nums; white-space:nowrap; }
+  .num.ol { background:linear-gradient(90deg, #ff9ab0, #ff7ad9); -webkit-background-clip:text; background-clip:text; }
+  .unit { font-size:clamp(20px, 7cqi, 60px); font-weight:600; color:#c9a7ff; line-height:1.1; min-height:1.1em; margin-top:.15em; }
+  .chips { display:flex; gap:6px; min-height:24px; justify-content:center; }
+  .chip { font-size:11px; padding:3px 9px; border-radius:99px; background:rgba(154,208,255,.15); color:#cfe6ff; }
+  .chip.hold { background:rgba(255,205,90,.18); color:#ffe2a0; }
+  .hint { color:var(--muted); font-size:13px; margin-top:10px; min-height:18px; overflow-wrap:anywhere; user-select:text; }
+  svg.gauge { width:100%; height:auto; display:block; }
+  .needle { transition:transform .45s cubic-bezier(.3,1.6,.5,1); transform-origin:150px 160px; }
+  .stats { display:grid; grid-template-columns:repeat(3,1fr) auto; gap:10px; align-items:end; margin-top:14px; }
+  .stat .v { font-size:20px; font-weight:700; font-variant-numeric:tabular-nums; margin-top:2px; }
+  .chart { margin-top:14px; }
+  .chart .head { display:flex; align-items:center; gap:10px; margin-bottom:8px; }
+  canvas { width:100%; height:220px; display:block; }
+  footer { color:var(--muted); font-size:12px; margin-top:16px; }
+  @keyframes blink { 50% { opacity:.2; } }
+  @media (max-width: 760px) { .grid { grid-template-columns:1fr; } .stats { grid-template-columns:repeat(3,1fr); } }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <h1>FNIRSI 2D15P <span data-i18n="title">Multimeter</span></h1>
+    <span class="pill" id="status" data-i18n="disconnected">Disconnected</span>
+    <span class="spacer"></span>
+    <button id="connect" data-i18n="connect">Connect</button>
+    <button id="record" class="rec" disabled><span data-i18n="record">Record</span> <span id="timer"></span></button>
+    <button id="backup" disabled data-i18n="backup">Backup settings</button>
+    <span class="seg" id="lang"><button data-lang="en">EN</button><button data-lang="uk">UK</button></span>
+  </header>
+
+  <div class="grid">
+    <div class="tile reading">
+      <div class="lbl" data-i18n="reading">Reading</div>
+      <div class="fn" id="fn">—</div>
+      <div class="big">
+        <div class="num" id="num">—</div>
+        <div class="unit" id="unit"></div>
+      </div>
+      <div class="chips" id="chips"></div>
+      <div class="hint" id="hint"></div>
+    </div>
+    <div class="tile">
+      <svg class="gauge" viewBox="0 0 300 175" aria-hidden="true">
+        <defs>
+          <linearGradient id="g" x1="0" x2="1"><stop offset="0" stop-color="#5fd0ff"/><stop offset="1" stop-color="#c98bff"/></linearGradient>
+          <filter id="glow" filterUnits="userSpaceOnUse" x="0" y="0" width="300" height="175"><feGaussianBlur stdDeviation="2.5" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter>
+        </defs>
+        <path d="M39.15 96 A128 128 0 0 1 260.85 96" fill="none" stroke="url(#g)" stroke-width="4" opacity=".55"/>
+        <g id="ticks"></g>
+        <text x="150" y="124" text-anchor="middle" font-size="14" fill="#a9b0d6" font-weight="600" id="gunit"></text>
+        <line class="needle" id="needle" x1="150" y1="160" x2="150" y2="38" stroke="#ff7ad9" stroke-width="3" stroke-linecap="round" filter="url(#glow)" style="transform:rotate(-60deg)"/>
+        <circle cx="150" cy="160" r="9" fill="#1b1e36" stroke="url(#g)" stroke-width="3"/>
+      </svg>
+    </div>
+  </div>
+
+  <div class="tile stats-tile" style="margin-top:14px">
+    <div class="stats">
+      <div class="stat"><div class="lbl">MIN</div><div class="v" id="smin">—</div></div>
+      <div class="stat"><div class="lbl">MAX</div><div class="v" id="smax">—</div></div>
+      <div class="stat"><div class="lbl">AVG</div><div class="v" id="savg">—</div></div>
+      <div><button id="reset" data-i18n="reset">Reset</button></div>
+    </div>
+  </div>
+
+  <div class="tile chart">
+    <div class="head">
+      <div class="lbl" data-i18n="trend">Trend</div><span class="spacer"></span>
+      <span class="seg" id="win"><button data-win="60">1 min</button><button data-win="600">10 min</button><button data-win="0" data-i18n="all">All</button></span>
+    </div>
+    <canvas id="chart"></canvas>
+  </div>
+
+  <footer data-i18n="footer">Listens to the device; sends only *IDN? and, for the backup, the read-only CFG?NN. Needs modules dmm-stream and cfg-dump on the device and Edge or Chrome.</footer>
+</div>
+
+<script src="dmm-core.js"></script>
+<script>
+'use strict';
+const { FN_NAMES, parseLine, LineSplitter, gaugeScale, Stats, Recorder, range, ChangeFilter, crc32, dumpConfig } = DmmCore;
+
+// ---------- language ----------
+const I18N = {
+  en: { title:'Multimeter', disconnected:'Disconnected', connecting:'Connecting…', connected:'Connected', connect:'Connect',
+        disconnect:'Disconnect', record:'Record', stop:'Stop', reading:'Reading', reset:'Reset', trend:'Trend', all:'All',
+        waiting:'Waiting for readings: open the multimeter page on the device.', noserial:'Open this page in Edge or Chrome (Web Serial).',
+        hello:'Connect the device with a USB cable and press Connect.', notdevice:'This port does not answer like a 2D15P.',
+        lost:'Device disconnected.', saved:'Saved rows: ',
+        backup:'Backup settings', backingup:'Backup of the settings block: ', backupdone:'Settings saved: ',
+        backupfail:'Backup failed: ',
+        footer:'Listens to the device; sends only *IDN? and, for the backup, the read-only CFG?NN. Needs modules dmm-stream and cfg-dump on the device and Edge or Chrome.' },
+  uk: { title:'Мультиметр', disconnected:'Не підключено', connecting:'Підключення…', connected:'Підключено', connect:'Підключити',
+        disconnect:'Відключити', record:'Запис', stop:'Стоп', reading:'Показання', reset:'Скинути', trend:'Тренд', all:'Усе',
+        waiting:'Чекаю показань: відкрийте на приладі сторінку мультиметра.', noserial:'Відкрийте цю сторінку в Edge або Chrome (Web Serial).',
+        hello:'Під\'єднайте прилад USB-кабелем і натисніть «Підключити».', notdevice:'Цей порт відповідає не як 2D15P.',
+        lost:'Прилад від\'єднано.', saved:'Збережено рядків: ',
+        backup:'Бекап налаштувань', backingup:'Бекап блоку налаштувань: ', backupdone:'Налаштування збережено: ',
+        backupfail:'Бекап не вдався: ',
+        footer:'Програма слухає прилад; надсилає тільки *IDN? і для бекапу — CFG?NN (лише читання). Потрібні модулі dmm-stream і cfg-dump на приладі та Edge або Chrome.' },
+};
+let lang = 'en';
+try { lang = localStorage.getItem('dmm-lang') || ''; } catch (e) { lang = ''; }
+if (!I18N[lang]) lang = (navigator.language || 'en').toLowerCase().startsWith('uk') ? 'uk' : 'en';
+const t = key => I18N[lang][key];
+const $ = id => document.getElementById(id);
+let statusKey = 'disconnected', hintKey = 'hello', hintExtra = '';
+
+function applyLang() {
+  document.documentElement.lang = lang;
+  document.querySelectorAll('[data-i18n]').forEach(el => { el.textContent = t(el.dataset.i18n); });
+  document.querySelectorAll('#lang button').forEach(b => b.classList.toggle('on', b.dataset.lang === lang));
+  $('status').textContent = t(statusKey);
+  $('connect').textContent = t(port ? 'disconnect' : 'connect');
+  $('record').firstElementChild.textContent = t(recorder ? 'stop' : 'record');
+  setHint(hintKey, hintExtra);
+  if (last) showReading(last);
+}
+$('lang').addEventListener('click', e => {
+  if (!e.target.dataset.lang) return;
+  lang = e.target.dataset.lang;
+  try { localStorage.setItem('dmm-lang', lang); } catch (err) { /* private mode */ }
+  applyLang();
+});
+function setStatus(key, ok) { statusKey = key; $('status').textContent = t(key); $('status').classList.toggle('ok', !!ok); }
+function setHint(key, extra = '') { hintKey = key; hintExtra = extra; $('hint').textContent = key ? t(key) + extra : ''; }
+
+// ---------- units: base value for stats and chart ----------
+const BASE = ['V', 'Ohm', 'A', 'H', 'F', 'Hz', 'degC', 'degF'];
+const PREFIX = { n:1e-9, u:1e-6, m:1e-3, k:1e3, M:1e6 };
+function baseOf(unit) {
+  if (BASE.includes(unit) || !unit) return [unit, 1];
+  const rest = unit.slice(1);
+  return BASE.includes(rest) && PREFIX[unit[0]] ? [rest, PREFIX[unit[0]]] : [unit, 1];
+}
+const SHOW = { Ohm:'Ω', degC:'°C', degF:'°F' };
+const showUnit = u => { const [b, k] = baseOf(u); const p = Object.keys(PREFIX).find(x => PREFIX[x] === k) || ''; return p + (SHOW[b] || b); };
+function eng(v, base) {
+  if (v === null) return '—';
+  const a = Math.abs(v);
+  const [p, k] = a === 0 ? ['', 1] : a >= 1e6 ? ['M', 1e6] : a >= 1e3 ? ['k', 1e3] : a >= 1 ? ['', 1] : a >= 1e-3 ? ['m', 1e-3] : a >= 1e-6 ? ['u', 1e-6] : ['n', 1e-9];
+  return (v / k).toPrecision(5).replace(/\.?0+$/, '') + ' ' + p + (SHOW[base] || base);
+}
+
+// ---------- state ----------
+let port = null, reader = null, recorder = null, recFilter = null, recStart = 0, last = null, lastAt = 0, ident = '';
+let backupBuf = null;                                           // text received during a backup (not readings)
+let curFn = null, curBase = null, scaleMax = 1, win = 60;
+const stats = new Stats();
+let hist = [];
+
+// ---------- gauge ----------
+function drawTicks(scale, unit) {
+  const g = $('ticks'); g.innerHTML = '';
+  for (let i = 0; i <= 20; i++) {
+    const a = (-60 + i * 6) * Math.PI / 180, r1 = i % 5 ? 118 : 110, r2 = 128;
+    const l = document.createElementNS('http://www.w3.org/2000/svg', 'line');
+    l.setAttribute('x1', 150 + r1 * Math.sin(a)); l.setAttribute('y1', 160 - r1 * Math.cos(a));
+    l.setAttribute('x2', 150 + r2 * Math.sin(a)); l.setAttribute('y2', 160 - r2 * Math.cos(a));
+    l.setAttribute('stroke', '#c4c9ea'); l.setAttribute('stroke-width', i % 5 ? 1 : 2); g.appendChild(l);
+    if (i % 5 === 0) {
+      const tx = document.createElementNS('http://www.w3.org/2000/svg', 'text');
+      tx.setAttribute('x', 150 + 143 * Math.sin(a)); tx.setAttribute('y', 164 - 143 * Math.cos(a));
+      tx.setAttribute('text-anchor', 'middle'); tx.setAttribute('font-size', '11'); tx.setAttribute('fill', '#c4c9ea');
+      tx.textContent = +scale.ticks[i / 5].toPrecision(3); g.appendChild(tx);
+    }
+  }
+  $('gunit').textContent = unit ? showUnit(unit) : '';
+}
+function setNeedle(frac) { $('needle').style.transform = `rotate(${-60 + 120 * Math.max(0, Math.min(1, frac))}deg)`; }
+let tickKey = '';
+
+// ---------- reading ----------
+function showReading(r) {
+  $('fn').textContent = FN_NAMES[r.fn][lang];
+  const num = $('num');
+  num.classList.toggle('ol', r.value === null && r.text === 'OL');
+  num.textContent = r.text || '—';
+  $('unit').textContent = r.unit ? showUnit(r.unit) : '';
+  const chips = $('chips'); chips.innerHTML = '';
+  if (r.hold) { const c = document.createElement('span'); c.className = 'chip hold'; c.textContent = 'HOLD'; chips.append(c); }
+}
+function onReading(r) {
+  const [base, k] = baseOf(r.unit);
+  if (r.fn !== curFn || base !== curBase) { curFn = r.fn; curBase = base; stats.reset(); hist = []; }
+  const v = r.value === null ? null : r.value * k;
+  stats.add(v);
+  hist.push({ t: Date.now(), v });
+  if (hist.length > 200000) hist.splice(0, hist.length - 200000);
+  last = r; lastAt = Date.now();
+  showReading(r);
+  const scale = gaugeScale(r.value, scaleMax);
+  scaleMax = scale.max;
+  const key = scale.min + '/' + scale.max + '/' + r.unit;
+  if (key !== tickKey) { tickKey = key; drawTicks(scale, r.unit); }
+  setNeedle(r.value === null ? (r.text === 'OL' ? 1 : 0) : (r.value - scale.min) / (scale.max - scale.min));
+  $('smin').textContent = eng(stats.min, base); $('smax').textContent = eng(stats.max, base); $('savg').textContent = eng(stats.avg, base);
+  if (recorder && recFilter.accept(Date.now(), r)) recorder.write(new Date().toISOString(), r);
+  if (hintKey === 'waiting' || hintKey === 'hello') setHint('');
+}
+$('reset').addEventListener('click', () => { stats.reset(); hist = []; ['smin', 'smax', 'savg'].forEach(id => { $(id).textContent = '—'; }); });
+
+// ---------- chart ----------
+$('win').addEventListener('click', e => { if (e.target.dataset.win === undefined) return; win = +e.target.dataset.win; markWin(); });
+function markWin() { document.querySelectorAll('#win button').forEach(b => b.classList.toggle('on', +b.dataset.win === win)); }
+function drawChart() {
+  const c = $('chart'), d = devicePixelRatio || 1, w = c.clientWidth, h = c.clientHeight;
+  if (c.width !== w * d || c.height !== h * d) { c.width = w * d; c.height = h * d; }
+  const g = c.getContext('2d'); g.setTransform(d, 0, 0, d, 0, 0); g.clearRect(0, 0, w, h);
+  const now = Date.now(), from = win ? now - win * 1000 : (hist.length ? hist[0].t : now);
+  const pts = hist.filter(p => p.t >= from && p.v !== null);
+  g.strokeStyle = 'rgba(255,255,255,.07)'; g.lineWidth = 1;
+  for (let i = 1; i < 4; i++) { g.beginPath(); g.moveTo(0, h * i / 4); g.lineTo(w, h * i / 4); g.stroke(); }
+  if (pts.length < 2) return;
+  let [lo, hi] = range(pts);
+  if (hi - lo < 1e-12) { lo -= 1; hi += 1; }
+  const pad = (hi - lo) * 0.1; lo -= pad; hi += pad;
+  const span = Math.max(1, now - from);
+  const X = p => (p.t - from) / span * w, Y = p => h - (p.v - lo) / (hi - lo) * h;
+  g.beginPath(); pts.forEach((p, i) => i ? g.lineTo(X(p), Y(p)) : g.moveTo(X(p), Y(p)));
+  g.strokeStyle = '#9ad0ff'; g.lineWidth = 2; g.stroke();
+  g.lineTo(X(pts[pts.length - 1]), h); g.lineTo(X(pts[0]), h); g.closePath();
+  const gr = g.createLinearGradient(0, 0, 0, h); gr.addColorStop(0, 'rgba(201,139,255,.28)'); gr.addColorStop(1, 'rgba(0,0,0,0)');
+  g.fillStyle = gr; g.fill();
+  g.fillStyle = '#a9b0d6'; g.font = '11px system-ui';
+  g.fillText(eng(hi - pad, curBase), 6, 14); g.fillText(eng(lo + pad, curBase), 6, h - 6);
+}
+function frame() {
+  try {
+    drawChart();
+    if (recorder) {
+      const s = Math.floor((Date.now() - recStart) / 1000);
+      $('timer').textContent = [s / 3600, (s % 3600) / 60, s % 60].map(x => String(Math.floor(x)).padStart(2, '0')).join(':');
+    }
+    if (port && backupBuf === null && Date.now() - lastAt > 2500 && hintKey !== 'waiting' && hintKey !== 'notdevice' &&
+        !/^backup/.test(hintKey)) setHint('waiting');
+  } finally {
+    requestAnimationFrame(frame);                               // one drawing error must not stop the loop
+  }
+}
+
+// ---------- serial ----------
+async function connect() {
+  if (!('serial' in navigator)) { setHint('noserial'); return; }
+  let p;
+  try { p = await navigator.serial.requestPort({ filters: [{ usbVendorId: 0x0416, usbProductId: 0x50A1 }] }); }
+  catch (e) { return; }                                         // chooser cancelled
+  setStatus('connecting');
+  try {
+    await p.open({ baudRate: 115200 });
+    await p.setSignals({ dataTerminalReady: true });            // the device streams while DTR is set
+  } catch (e) { setStatus('disconnected'); setHint('', String(e.message || e)); return; }
+  port = p; ident = ''; lastAt = Date.now();
+  $('connect').textContent = t('disconnect'); $('record').disabled = false; $('backup').disabled = false;
+  const w = port.writable.getWriter();
+  await w.write(new TextEncoder().encode('*IDN?'));             // exact bytes, no CR/LF: one transfer = one command
+  w.releaseLock();
+  setTimeout(() => { if (port && !ident.includes('2D15P') && !last) setHint('notdevice'); }, 3000);
+  readLoop(port);
+}
+async function readLoop(p) {
+  const split = new LineSplitter(), dec = new TextDecoder();
+  try {
+    while (p.readable) {
+      reader = p.readable.getReader();
+      try {
+        for (;;) {
+          const { value, done } = await reader.read();
+          if (done) break;
+          const text = dec.decode(value, { stream: true });
+          if (ident.length < 256) {
+            ident += text;
+            if (ident.includes('2D15P')) { setStatus('connected', true); if (hintKey === 'notdevice') setHint('waiting'); }
+          }
+          if (backupBuf !== null) { backupBuf += text; continue; }
+          for (const line of split.push(text)) {
+            const r = parseLine(line.slice(line.indexOf('DMM,')));
+            if (r) onReading(r);
+          }
+        }
+      } finally { reader.releaseLock(); reader = null; }
+    }
+  } catch (e) { /* device unplugged */ }
+  if (port === p) await lost();
+}
+async function lost() {
+  if (!port) return;                                            // the read loop and the 'disconnect' event both come here
+  const p = port; port = null;
+  const rows = recorder ? recorder.rows : null;
+  await stopRecording();
+  try { await p.close(); } catch (e) { /* already gone */ }
+  reader = null;
+  setStatus('disconnected'); setHint('lost', rows !== null ? ' ' + t('saved') + rows : '');
+  $('connect').textContent = t('connect'); $('record').disabled = true; $('backup').disabled = true;
+}
+async function disconnect() {
+  const p = port; port = null;
+  await stopRecording();
+  try { if (reader) await reader.cancel(); } catch (e) { /* ignore */ }
+  try { await p.setSignals({ dataTerminalReady: false }); } catch (e) { /* ignore */ }
+  try { await p.close(); } catch (e) { /* ignore */ }
+  setStatus('disconnected'); setHint('hello');
+  $('connect').textContent = t('connect'); $('record').disabled = true; $('backup').disabled = true;
+}
+$('connect').addEventListener('click', () => (port ? disconnect() : connect()));
+if ('serial' in navigator) navigator.serial.addEventListener('disconnect', e => { if (port && e.target === port) lost(); });
+
+// ---------- recording ----------
+function memoryWritable(name) {
+  const parts = [];
+  return {
+    write: async s => { parts.push(s); },
+    close: async () => {
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(new Blob(parts, { type: 'text/csv' }));
+      a.download = name; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 5000);
+    },
+  };
+}
+async function startRecording() {
+  const name = `2D15P-${new Date().toISOString().slice(0, 19).replace(/[:T]/g, '-')}.csv`;
+  let writable;
+  if (window.showSaveFilePicker) {
+    try {
+      const h = await showSaveFilePicker({ suggestedName: name, types: [{ description: 'CSV', accept: { 'text/csv': ['.csv'] } }] });
+      writable = await h.createWritable();
+    } catch (e) { return; }                                     // picker cancelled
+  } else writable = memoryWritable(name);
+  recorder = new Recorder(writable); recFilter = new ChangeFilter(1000); recStart = Date.now();
+  $('record').classList.add('on'); $('record').firstElementChild.textContent = t('stop');
+}
+async function stopRecording() {
+  if (!recorder) return;
+  const r = recorder; recorder = null;
+  $('record').classList.remove('on'); $('record').firstElementChild.textContent = t('record'); $('timer').textContent = '';
+  try { await r.close(); } catch (e) { /* file handle gone */ }
+}
+$('record').addEventListener('click', () => (recorder ? stopRecording() : startRecording()));
+
+// ---------- settings backup (module cfg-dump; read-only) ----------
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+async function ask(cmd) {
+  backupBuf = '';
+  const w = port.writable.getWriter();
+  await w.write(new TextEncoder().encode(cmd));                 // one transfer = one command, no CR/LF
+  w.releaseLock();
+  const t0 = Date.now();
+  while (Date.now() - t0 < 800) {
+    await sleep(15);
+    if (/CFG,[0-9A-F]{2},[0-9A-F]{32},[0-9A-F]{2}/.test(backupBuf) || /^ERR/.test(backupBuf)) break;
+    if (cmd === '*IDN?' && /V\d/.test(backupBuf) && Date.now() - t0 > 150) break;
+  }
+  return backupBuf;
+}
+function download(block, name) {
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(new Blob([block], { type: 'application/octet-stream' })); a.download = name; a.click();
+  setTimeout(() => URL.revokeObjectURL(a.href), 5000);
+}
+function backupButton(text) { $('backup').textContent = text || t('backup'); }
+async function backup() {
+  if (!port || backupBuf !== null) return;
+  const d = new Date(), p2 = v => String(v).padStart(2, '0');
+  const name = `2D15P-config-${d.getFullYear()}${p2(d.getMonth() + 1)}${p2(d.getDate())}-${p2(d.getHours())}${p2(d.getMinutes())}${p2(d.getSeconds())}.bin`;
+  // the browser opens the file chooser only right after the click: ask for the file first, then read
+  let handle = null;
+  if (window.showSaveFilePicker) {
+    try {
+      handle = await showSaveFilePicker({ suggestedName: name, types: [{ description: 'Binary', accept: { 'application/octet-stream': ['.bin'] } }] });
+    } catch (e) {
+      if (e && e.name === 'AbortError') return;                   // chooser cancelled
+      handle = null;                                              // not allowed here: fall back to a download
+    }
+  }
+  $('backup').disabled = true;
+  backupBuf = '';
+  let ok = false, stage = 'DTR';
+  try {
+    await port.setSignals({ dataTerminalReady: false });       // dmm-stream sends readings only while DTR is set
+    await sleep(300);
+    stage = '*IDN? / CFG?NN';
+    const block = await dumpConfig(ask, f => {
+      const pct = Math.round(f * 100) + ' %';
+      backupButton(t('backup') + ' ' + pct); setHint('backingup', pct);
+    });
+    stage = 'file';
+    if (handle) { const w = await handle.createWritable(); await w.write(block); await w.close(); } else download(block, name);
+    let sha = '';
+    try {
+      sha = Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256', block)), b => b.toString(16).padStart(2, '0')).join('');
+    } catch (e) { /* no subtle crypto here */ }
+    setHint('backupdone', `${handle ? handle.name : name}, CRC32 ${crc32(block).toString(16).toUpperCase().padStart(8, '0')}${sha ? ', SHA-256 ' + sha : ''}`);
+    ok = true;
+  } catch (e) {
+    console.error(e);
+    setHint('backupfail', stage + ': ' + (e && e.message ? e.message : String(e)));
+  } finally {
+    backupBuf = null;
+    try { if (port) await port.setSignals({ dataTerminalReady: true }); } catch (e) { /* port gone */ }
+    backupButton(ok ? '✓ ' + t('backup') : '✗ ' + t('backup'));
+    setTimeout(() => backupButton(), 6000);
+    if (port) $('backup').disabled = false;
+  }
+}
+$('backup').addEventListener('click', backup);
+
+// ---------- start ----------
+markWin(); drawTicks(gaugeScale(0), ''); applyLang();
+if (!('serial' in navigator)) setHint('noserial');
+requestAnimationFrame(frame);
+</script>
+</body>
+</html>

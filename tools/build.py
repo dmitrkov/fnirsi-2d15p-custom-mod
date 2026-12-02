@@ -27,13 +27,13 @@ from dataclasses import dataclass
 
 from capstone import CS_ARCH_ARM, CS_MODE_MCLASS, CS_MODE_THUMB, Cs
 from capstone.arm import ARM_OP_IMM
-from keystone import KS_ARCH_ARM, KS_MODE_THUMB, Ks
+from keystone import KS_ARCH_ARM, KS_MODE_THUMB, KS_MODE_V8, Ks   # V8: Thumb with udiv/sdiv (Cortex-M33 has them)
 
 from flash_guard import flash_write_refs
 
 STOCK_CRC32 = 0xB43E8C2D
 DELTA = 0x11000                      # MCU address = file offset + DELTA
-CAVE = range(0x66600, 0x67000)       # our code; 0x66000..0x664F0 is giray's (stream, REL)
+CAVE = range(0x66600, 0x6C249)       # our code: rest of the CJK code area; 0x66000..0x664F0 is giray's (stream, REL)
 
 
 class BuildError(Exception):
@@ -72,10 +72,10 @@ def _statements(asm):
 
 
 def assemble(asm, addr):
-    code = bytes(Ks(KS_ARCH_ARM, KS_MODE_THUMB).asm(asm, addr)[0])
+    code = bytes(Ks(KS_ARCH_ARM, KS_MODE_THUMB | KS_MODE_V8).asm(asm, addr)[0])
     md = Cs(CS_ARCH_ARM, CS_MODE_THUMB | CS_MODE_MCLASS)
     md.detail = True
-    ks = Ks(KS_ARCH_ARM, KS_MODE_THUMB)
+    ks = Ks(KS_ARCH_ARM, KS_MODE_THUMB | KS_MODE_V8)
     insns = list(md.disasm(code, addr))
     for ins in insns:
         again = bytes(ks.asm(f'{ins.mnemonic} {ins.op_str}', ins.address)[0])

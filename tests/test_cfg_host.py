@@ -87,3 +87,44 @@ def test_two_passes_must_match(image, monkeypatch):
     monkeypatch.setattr(cfg_dump, 'read_block', lambda port: next(passes))
     with pytest.raises(cfg_dump.DumpError, match='differ'):
         cfg_dump.dump(FakePort(image))
+
+
+class StreamingPort(FakePort):
+    """On the multimeter page with module dmm-stream the device also sends reading lines."""
+    LINE_ = b'DMM,DCV,1.000,V,0\r\n'
+
+    def write(self, data):
+        self.buf += self.LINE_
+        super().write(data)
+        self.buf += self.LINE_[:7]          # a line still being sent when the reply is read
+
+
+def test_dump_ignores_interleaved_dmm_lines(image):
+    assert cfg_dump.dump(StreamingPort(image)) == BLOCK
+
+
+class EndlessStreamPort(FakePort):
+    """dmm-stream: while DTR is set the device sends reading lines without pause (device 2026-12-02);
+    with DTR off it sends only replies."""
+
+    def __init__(self, img):
+        super().__init__(img)
+        self.dtr = True
+
+    def read(self, n):
+        if self.dtr:
+            self.buf += b'DMM,DCV,0.0000,V,0\r\n' * 4
+        return super().read(n)
+
+
+def test_dump_drops_dtr_so_an_endless_stream_does_not_hang(image):
+    port = EndlessStreamPort(image)
+    assert cfg_dump.dump(port) == BLOCK
+    assert port.dtr is False
+
+
+def test_query_gives_up_instead_of_waiting_forever(image):
+    port = EndlessStreamPort(image)              # DTR left on: lines never stop
+    t = __import__('time').monotonic()
+    data = cfg_dump.query(port, b'*IDN?', 64, deadline=0.3)
+    assert __import__('time').monotonic() - t < 2 and b'2D15P' in data

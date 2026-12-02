@@ -1,0 +1,420 @@
+{
+  "name": "probe-ext",
+  "description": "Wishes 7 and 8: per-channel display modes x20 and current clamps 100/10/1 mV/A (amps), in RAM 0x2000FF18 (CH1) / 0x2000FF19 (CH2), lost at power-off; the stock probe field S+0x106 is never written. Scaling: every probe exponent (measurements, cursors, trigger level) becomes stock exponent - stock probe + ours (log10(20); 1, 2, 3), V unit strings become A in clamp modes, channel plates show our probe and V/div labels. Mode 0 is stock. Map: tests/test_probe_map.py.",
+  "patches": [
+    {
+      "note": "Vrms exponent @0x42F46: bl i2d -> bl 0x67200",
+      "addr": "0x42F46",
+      "find": "11 f0 02 fb",
+      "asm": "bl #0x67200"
+    },
+    {
+      "note": "Avg exponent @0x430A8: bl i2d -> bl 0x67200",
+      "addr": "0x430A8",
+      "find": "11 f0 51 fa",
+      "asm": "bl #0x67200"
+    },
+    {
+      "note": "Vpp exponent @0x431C8: bl i2d -> bl 0x67200",
+      "addr": "0x431C8",
+      "find": "11 f0 c1 f9",
+      "asm": "bl #0x67200"
+    },
+    {
+      "note": "Vmax exponent @0x432F0: bl i2d -> bl 0x67200",
+      "addr": "0x432F0",
+      "find": "11 f0 2d f9",
+      "asm": "bl #0x67200"
+    },
+    {
+      "note": "Vmin exponent @0x4341C: bl i2d -> bl 0x67200",
+      "addr": "0x4341C",
+      "find": "11 f0 97 f8",
+      "asm": "bl #0x67200"
+    },
+    {
+      "note": "Y1 exponent @0x20020: bl i2d -> bl 0x67210",
+      "addr": "0x20020",
+      "find": "34 f0 95 fa",
+      "asm": "bl #0x67210"
+    },
+    {
+      "note": "Y2 exponent @0x2013A: bl i2d -> bl 0x67210",
+      "addr": "0x2013A",
+      "find": "34 f0 08 fa",
+      "asm": "bl #0x67210"
+    },
+    {
+      "note": "dY exponent @0x20248: bl i2d -> bl 0x67210",
+      "addr": "0x20248",
+      "find": "34 f0 81 f9",
+      "asm": "bl #0x67210"
+    },
+    {
+      "note": "trigger exponent @0x1F506: bl i2d -> bl 0x67210",
+      "addr": "0x1F506",
+      "find": "35 f0 22 f8",
+      "asm": "bl #0x67210"
+    },
+    {
+      "note": "measurement unit @0x1FA88: ldr.w r3,[r0,r7,lsl #2] -> bl meas_unit",
+      "addr": "0x1FA88",
+      "find": "50 f8 27 30",
+      "asm": "bl #0x67280"
+    },
+    {
+      "note": "measurement unit @0x1FAD2: ldr.w r3,[r0,r7,lsl #2] -> bl meas_unit",
+      "addr": "0x1FAD2",
+      "find": "50 f8 27 30",
+      "asm": "bl #0x67280"
+    },
+    {
+      "note": "measurement unit @0x1FB04: ldr.w r3,[r0,r7,lsl #2] -> bl meas_unit",
+      "addr": "0x1FB04",
+      "find": "50 f8 27 30",
+      "asm": "bl #0x67280"
+    },
+    {
+      "note": "measurement unit @0x1FB28: ldr.w r3,[r0,r7,lsl #2] -> bl meas_unit",
+      "addr": "0x1FB28",
+      "find": "50 f8 27 30",
+      "asm": "bl #0x67280"
+    },
+    {
+      "note": "cursor unit @0x20B68: ldr.w r3,[r0,r2,lsl #2] -> bl cursor_unit",
+      "addr": "0x20B68",
+      "find": "50 f8 22 30",
+      "asm": "bl #0x672c0"
+    },
+    {
+      "note": "trigger level format @0x1F580: addw r1,pc -> bl 0x67300",
+      "addr": "0x1F580",
+      "find": "0f f6 a8 61",
+      "asm": "bl #0x67300"
+    },
+    {
+      "note": "trigger level format @0x1F5AA: addw r1,pc -> bl 0x67340",
+      "addr": "0x1F5AA",
+      "find": "0f f6 88 61",
+      "asm": "bl #0x67340"
+    },
+    {
+      "note": "CH1 probe label @0x2C2F0 -> bl probe_label1",
+      "addr": "0x2C2F0",
+      "find": "51 f8 20 00",
+      "asm": "bl #0x67380"
+    },
+    {
+      "note": "CH2 probe label @0x2C4B2: movt r1,#5; ldr r0,[r1,r0] -> bl probe_label2; nop",
+      "addr": "0x2C4B2",
+      "find": "c0 f2 05 01 08 58",
+      "asm": "bl #0x673b0; nop"
+    },
+    {
+      "note": "V/div label @0x2C32A -> bl 0x673E0",
+      "addr": "0x2C32A",
+      "find": "51 f8 20 00",
+      "asm": "bl #0x673e0"
+    },
+    {
+      "note": "V/div label @0x2C4EC -> bl 0x67880",
+      "addr": "0x2C4EC",
+      "find": "51 f8 20 00",
+      "asm": "bl #0x67880"
+    },
+    {
+      "note": "handler slot 0x5547C: 0x49C05 -> stock_probe_0",
+      "addr": "0x5547C",
+      "find": "05 9c 04 00",
+      "replace": "31 78 06 00"
+    },
+    {
+      "note": "handler slot 0x55480: 0x49C41 -> stock_probe_1",
+      "addr": "0x55480",
+      "find": "41 9c 04 00",
+      "replace": "41 78 06 00"
+    },
+    {
+      "note": "handler slot 0x55484: 0x49C89 -> stock_probe_2",
+      "addr": "0x55484",
+      "find": "89 9c 04 00",
+      "replace": "51 78 06 00"
+    },
+    {
+      "note": "CH1 plate @0x2C2F6: strd r0,r8,[sp] -> bl probe_label_font1",
+      "addr": "0x2C2F6",
+      "find": "cd e9 00 08",
+      "asm": "bl #0x67940"
+    },
+    {
+      "note": "CH1 plate probe label x 0x1BA -> 0x1B2",
+      "addr": "0x2C2FA",
+      "find": "4f f4 dd 70",
+      "asm": "mov.w r0, #0x1b2"
+    },
+    {
+      "note": "CH1 plate probe label w 0x1E -> 0x2E",
+      "addr": "0x2C300",
+      "find": "1e 22",
+      "replace": "2e 22"
+    },
+    {
+      "note": "CH2 plate @0x2C4BA: strd r0,r8,[sp] -> bl probe_label_font2",
+      "addr": "0x2C4BA",
+      "find": "cd e9 00 08",
+      "asm": "bl #0x67980"
+    },
+    {
+      "note": "CH2 plate probe label x 0x1BA -> 0x1B2",
+      "addr": "0x2C4BE",
+      "find": "4f f4 dd 70",
+      "asm": "mov.w r0, #0x1b2"
+    },
+    {
+      "note": "CH2 plate probe label w 0x1E -> 0x2E",
+      "addr": "0x2C4C4",
+      "find": "1e 22",
+      "replace": "2e 22"
+    },
+    {
+      "note": "panel highlight @0x232E2: ldrb.w r0,[S,#0x106] -> bl probe_highlight",
+      "addr": "0x232E2",
+      "find": "94 f8 06 01",
+      "asm": "bl #0x67500"
+    },
+    {
+      "note": "panel highlight @0x233BE: ldrb.w r0,[S,#0x106] -> bl probe_highlight",
+      "addr": "0x233BE",
+      "find": "99 f8 06 01",
+      "asm": "bl #0x67500"
+    },
+    {
+      "note": "panel highlight @0x2349A: ldrb.w r0,[S,#0x106] -> bl probe_highlight",
+      "addr": "0x2349A",
+      "find": "99 f8 06 01",
+      "asm": "bl #0x67500"
+    },
+    {
+      "note": "panel frame height 0xAE -> 0xD0 (one row more)",
+      "addr": "0x23038",
+      "find": "ae 23",
+      "replace": "d0 23"
+    },
+    {
+      "note": "panel exit (channel enabled) @0x236C2: itt ne; addne sp; popne -> beq stock strike path; b.w panel_rows",
+      "addr": "0x236C2",
+      "find": "1c bf 09 b0 bd e8 f0 8f",
+      "asm": "beq #0x236ca; b #0x675d0; nop"
+    },
+    {
+      "note": "panel exit (channel disabled) @0x236E6: add sp; pop; b.w 0x2EBC8 -> b.w panel_disabled",
+      "addr": "0x236E6",
+      "find": "09 b0 bd e8 f0 4f 0b f0 6c ba",
+      "asm": "b #0x675c0; nop; nop; nop"
+    },
+    {
+      "note": "touch map: 23 -> 27 records",
+      "addr": "0x4D404",
+      "find": "17 20",
+      "replace": "1b 20"
+    },
+    {
+      "note": "touch map catch-all y1 0xCB -> 0xED (taller panel)",
+      "addr": "0x4D820",
+      "find": "cb 21",
+      "replace": "ed 21"
+    },
+    {
+      "note": "touch map end @0x4D828: add sp; pop -> b.w touch_records",
+      "addr": "0x4D828",
+      "find": "05 b0 bd e8 f0 8f",
+      "asm": "b #0x67720; nop"
+    },
+    {
+      "note": "touch dispatch @0x44148: movw r1,#0x5418 -> b.w touch_dispatch",
+      "addr": "0x44148",
+      "find": "45 f2 18 41",
+      "asm": "b #0x67760"
+    },
+    {
+      "note": "probe-ext data @0x67000: exponents, label/unit pointer tables, strings",
+      "addr": "0x67000",
+      "cave": true,
+      "replace": "80 de 27 d4 04 d1 f4 3f 00 00 00 00 00 00 f0 3f 00 00 00 00 00 00 00 40 00 00 00 00 00 00 08 40 c0 70 06 00 c4 70 06 00 cc 70 06 00 d3 70 06 00 d9 70 06 00 df 70 06 00 e5 70 06 00 eb 70 06 00 ee 70 06 00 f1 70 06 00 f4 70 06 00 f8 70 06 00 fc 70 06 00 00 71 06 00 05 71 06 00 00 00 00 00 0a 71 06 00 0e 71 06 00 13 71 06 00 18 71 06 00 1d 71 06 00 23 71 06 00 29 71 06 00 2f 71 06 00 32 71 06 00 35 71 06 00 38 71 06 00 3c 71 06 00 40 71 06 00 44 71 06 00 49 71 06 00 4e 71 06 00 53 71 06 00 57 71 06 00 5b 71 06 00 5f 71 06 00 64 71 06 00 67 71 06 00 69 71 06 00 00 00 00 00 58 32 30 00 31 30 30 6d 56 2f 41 00 31 30 6d 56 2f 41 00 31 6d 56 2f 41 00 31 30 30 6d 56 00 32 30 30 6d 56 00 34 30 30 6d 56 00 31 56 00 32 56 00 34 56 00 31 30 56 00 32 30 56 00 34 30 56 00 31 30 30 56 00 32 30 30 56 00 35 6d 41 00 31 30 6d 41 00 32 30 6d 41 00 35 30 6d 41 00 31 30 30 6d 41 00 32 30 30 6d 41 00 35 30 30 6d 41 00 31 41 00 32 41 00 35 41 00 31 30 41 00 32 30 41 00 35 30 41 00 31 30 30 41 00 32 30 30 41 00 35 30 30 41 00 31 4b 41 00 32 4b 41 00 35 4b 41 00 31 30 4b 41 00 6d 41 00 41 00 4b 41 00 25 2e 32 66 6d 41 00 25 2e 32 66 41 00 00 00 00"
+    },
+    {
+      "note": "panel data @0x674A0: handler table (ids 0x91..0x94), touch records, strings",
+      "addr": "0x674A0",
+      "cave": true,
+      "replace": "a1 77 06 00 a5 77 06 00 a9 77 06 00 ad 77 06 00 bc 00 aa 00 de 00 c1 00 91 00 44 00 cc 00 87 00 e3 00 92 00 8e 00 cc 00 c9 00 e3 00 93 00 d0 00 cc 00 03 01 e3 00 94 00 32 30 58 00 43 6c 61 6d 70 3a 00"
+    },
+    {
+      "note": "exp_meas @0x67200: measurement exponent: r0 = stock probe, r1 = 2*ch",
+      "addr": "0x67200",
+      "cave": true,
+      "asm": "lsrs r2, r1, #1; b #0x67220"
+    },
+    {
+      "note": "exp_active @0x67210: cursor / trigger exponent: r0 = stock exponent, channel = S[4]",
+      "addr": "0x67210",
+      "cave": true,
+      "asm": "movw r2, #0x19c; movt r2, #0x2000; ldrb r2, [r2]; b #0x67220"
+    },
+    {
+      "note": "exp_common @0x67220: r0 = stock exponent, r2 = ch -> double (stock - probe + ours), or i2d when mode 0",
+      "addr": "0x67220",
+      "cave": true,
+      "asm": "push {r4, lr}; movw r3, #0xff18; movt r3, #0x2000; ldrb r4, [r3, r2]; cmp r4, #0; bne ours; pop {r4, lr}; b #0x5454e; ours: movw r3, #0x29e; movt r3, #0x2000; ldrb r3, [r3]; lsls r2, r2, #1; lsr.w r3, r3, r2; and r3, r3, #3; subs r0, r0, r3; bl #0x5454e; movw r3, #0x6ff8; movt r3, #0x6; add.w r3, r3, r4, lsl #3; ldrd r2, r3, [r3]; bl #0x53ff0; pop {r4, pc}"
+    },
+    {
+      "note": "meas_unit @0x67280: measurement unit string: r0 = table, r7 = index, r8 = ch -> r3",
+      "addr": "0x67280",
+      "cave": true,
+      "asm": "movw ip, #0xff18; movt ip, #0x2000; ldrb.w ip, [ip, r8]; cmp.w ip, #2; blo stk; cmp r7, #8; blo stk; movw r3, #0x7090; movt r3, #0x6; ldr.w r3, [r3, r7, lsl #2]; bx lr; stk: ldr.w r3, [r0, r7, lsl #2]; bx lr"
+    },
+    {
+      "note": "cursor_unit @0x672C0: cursor unit string: r0 = table, r2 = index, sb = slot (Y: 3..5), r5 = S -> r3",
+      "addr": "0x672C0",
+      "cave": true,
+      "asm": "ldrb r3, [r5, #4]; movw ip, #0xff18; movt ip, #0x2000; ldrb.w ip, [ip, r3]; cmp.w ip, #2; blo stk; cmp.w sb, #3; blo stk; cmp r2, #8; blo stk; movw r3, #0x7090; movt r3, #0x6; ldr.w r3, [r3, r2, lsl #2]; bx lr; stk: ldr.w r3, [r0, r2, lsl #2]; bx lr"
+    },
+    {
+      "note": "trig_mv @0x67300: trigger level format -> r1 (stock 0x2042C)",
+      "addr": "0x67300",
+      "cave": true,
+      "asm": "movw ip, #0x19c; movt ip, #0x2000; ldrb.w ip, [ip]; movw r1, #0xff18; movt r1, #0x2000; ldrb.w ip, [r1, ip]; cmp.w ip, #2; blo stk; movw r1, #0x716c; movt r1, #0x6; bx lr; stk: movw r1, #0x42c; movt r1, #0x2; bx lr"
+    },
+    {
+      "note": "trig_v @0x67340: trigger level format -> r1 (stock 0x20434)",
+      "addr": "0x67340",
+      "cave": true,
+      "asm": "movw ip, #0x19c; movt ip, #0x2000; ldrb.w ip, [ip]; movw r1, #0xff18; movt r1, #0x2000; ldrb.w ip, [r1, ip]; cmp.w ip, #2; blo stk; movw r1, #0x7173; movt r1, #0x6; bx lr; stk: movw r1, #0x434; movt r1, #0x2; bx lr"
+    },
+    {
+      "note": "probe_label1 @0x67380: CH1 probe label: r1 = 0x5A240, r0 = probe -> r0",
+      "addr": "0x67380",
+      "cave": true,
+      "asm": "movw ip, #0xff18; movt ip, #0x2000; ldrb.w ip, [ip]; cmp.w ip, #0; bne ours; ldr.w r0, [r1, r0, lsl #2]; bx lr; ours: movw r1, #0x701c; movt r1, #0x6; ldr.w r0, [r1, ip, lsl #2]; bx lr"
+    },
+    {
+      "note": "probe_label2 @0x673B0: CH2 probe label (replaces movt r1,#5; ldr r0,[r1,r0]): r0 = probe*4 -> r0",
+      "addr": "0x673B0",
+      "cave": true,
+      "asm": "movw ip, #0xff19; movt ip, #0x2000; ldrb.w ip, [ip]; cmp.w ip, #0; bne ours; and r0, r0, #0xc; movt r1, #5; ldr r0, [r1, r0]; bx lr; ours: movw r1, #0x701c; movt r1, #0x6; ldr.w r0, [r1, ip, lsl #2]; bx lr"
+    },
+    {
+      "note": "vdiv_label1 @0x673E0: CH1 V/div label: r1 = 0x5A24C, r0 = stock index -> r0",
+      "addr": "0x673E0",
+      "cave": true,
+      "asm": "movw ip, #0xff18; movt ip, #0x2000; ldrb.w ip, [ip]; cmp.w ip, #0; bne ours; ldr.w r0, [r1, r0, lsl #2]; bx lr; ours: movw r1, #0x1c4; movt r1, #0x2000; ldrb r0, [r1]; and r0, r0, #0xf; cmp.w ip, #1; bne amp; movw r1, #0x7030; movt r1, #0x6; ldr.w r0, [r1, r0, lsl #2]; bx lr; amp: sub.w ip, ip, #1; add.w ip, ip, ip, lsl #1; add r0, ip; movw r1, #0x7060; movt r1, #0x6; ldr.w r0, [r1, r0, lsl #2]; bx lr"
+    },
+    {
+      "note": "probe_highlight @0x67500: stock button highlight: S+0x106, or 0xFF (no stock button selected) when our mode is set for channel r1",
+      "addr": "0x67500",
+      "cave": true,
+      "asm": "movw r0, #0x29e; movt r0, #0x2000; ldrb r0, [r0]; movw r2, #0xff18; movt r2, #0x2000; ldrb r2, [r2, r1]; cmp r2, #0; beq done; movs r0, #0xff; done: bx lr"
+    },
+    {
+      "note": "panel_button @0x67520: button r0 = x, r1 = y, r2 = w, r3 = text; sl = selected, fp = channel enabled; as the stock buttons: rect + text (font 0x20001074) + strike when disabled",
+      "addr": "0x67520",
+      "cave": true,
+      "asm": "push {r4, r5, r6, r7, r8, lr}; sub sp, #24; movw r4, #0x198; movt r4, #0x2000; mov r5, r0; mov r6, r1; mov r7, r2; mov r8, r3; movw r0, #0xffff; cmp.w sl, #0; beq plain; ldrb.w r1, [r4, #0xe2b]; ldrb.w r2, [r4, #0xe35]; movw r3, #0xab30; movt r3, #7; add.w r3, r3, r1, lsl #2; ldrh.w r0, [r3, r2, lsl #1]; plain: str r0, [sp, #4]; movs r0, #2; str r0, [sp]; movs r0, #0; str r0, [sp, #8]; str r0, [sp, #12]; mov r0, r5; mov r1, r6; mov r2, r7; movs r3, #0x18; bl #0x2fb14; str.w r8, [sp]; movw r0, #0x1074; movt r0, #0x2000; str r0, [sp, #4]; movw r0, #0xffff; str r0, [sp, #8]; movs r0, #1; str r0, [sp, #12]; mov r0, r5; mov r1, r6; mov r2, r7; movs r3, #0x18; bl #0x1984c; cmp.w fp, #0; bne done; mov r0, r5; mov r1, r6; add.w r2, r5, r7; subs r2, #1; add.w r3, r6, #0x17; bl #0x2ebc8; done: add sp, #24; pop {r4, r5, r6, r7, r8, pc}"
+    },
+    {
+      "note": "panel_disabled @0x675C0: exit for a disabled channel: the stock strike of Coupling, then our rows",
+      "addr": "0x675C0",
+      "cave": true,
+      "asm": "bl #0x2ebc8; b #0x675d0"
+    },
+    {
+      "note": "panel_rows @0x675D0: draw 20X and the Clamp row, then return from 0x23018",
+      "addr": "0x675D0",
+      "cave": true,
+      "asm": "movw r4, #0x198; movt r4, #0x2000; ldrb.w r6, [r4, #0xe35]; movw r7, #0xff18; movt r7, #0x2000; ldrb r7, [r7, r6]; ldrb r0, [r4, #0xa]; adds r1, r6, #1; mov.w fp, #0; tst r0, r1; beq en; mov.w fp, #1; en: nop; movs r0, #0; cmp r7, #1; bne s0; movs r0, #1; s0: mov sl, r0; movs r0, #188; movs r1, #170; movs r2, #35; movw r3, #0x74d8; movt r3, #0x6; bl #0x67520; movw r0, #0x74dc; movt r0, #0x6; str r0, [sp]; movw r0, #0x1074; movt r0, #0x2000; str r0, [sp, #4]; movw r0, #0xffff; str r0, [sp, #8]; movs r0, #2; str r0, [sp, #12]; movs r0, #0xc; movs r1, #202; movs r2, #46; movs r3, #0x1c; bl #0x1984c; movs r0, #0; cmp r7, #2; bne s1; movs r0, #1; s1: mov sl, r0; movs r0, #68; movs r1, #204; movs r2, #68; movw r3, #0x70c4; movt r3, #0x6; bl #0x67520; movs r0, #0; cmp r7, #3; bne s2; movs r0, #1; s2: mov sl, r0; movs r0, #142; movs r1, #204; movs r2, #60; movw r3, #0x70cc; movt r3, #0x6; bl #0x67520; movs r0, #0; cmp r7, #4; bne s3; movs r0, #1; s3: mov sl, r0; movs r0, #208; movs r1, #204; movs r2, #52; movw r3, #0x70d3; movt r3, #0x6; bl #0x67520; add sp, #0x24; pop.w {r4, r5, r6, r7, r8, sb, sl, fp, pc}"
+    },
+    {
+      "note": "touch_records @0x67720: append our 4 zones (records 22..25) before the catch-all, return from 0x4D3F0",
+      "addr": "0x67720",
+      "cave": true,
+      "asm": "movw r0, #0x74b0; movt r0, #0x6; movw r1, #0x3354; movt r1, #0x2000; movs r2, #10; copy: ldr r3, [r0], #4; str r3, [r1], #4; subs r2, #1; bne copy; add sp, #0x14; pop.w {r4, r5, r6, r7, r8, sb, sl, fp, pc}"
+    },
+    {
+      "note": "touch_dispatch @0x67760: ids 0x91..0x94 -> our handlers, others -> stock table 0x55418",
+      "addr": "0x67760",
+      "cave": true,
+      "asm": "sub.w r1, r0, #0x91; cmp r1, #4; blo ours; movw r1, #0x5418; b #0x4414c; ours: movw r0, #0x74a0; movt r0, #0x6; ldr.w r0, [r0, r1, lsl #2]; blx r0; b #0x44156"
+    },
+    {
+      "note": "set_mode_1 @0x677A0: touch id 0x91",
+      "addr": "0x677A0",
+      "cave": true,
+      "asm": "movs r0, #1; b #0x677b0"
+    },
+    {
+      "note": "set_mode_2 @0x677A4: touch id 0x92",
+      "addr": "0x677A4",
+      "cave": true,
+      "asm": "movs r0, #2; b #0x677b0"
+    },
+    {
+      "note": "set_mode_3 @0x677A8: touch id 0x93",
+      "addr": "0x677A8",
+      "cave": true,
+      "asm": "movs r0, #3; b #0x677b0"
+    },
+    {
+      "note": "set_mode_4 @0x677AC: touch id 0x94",
+      "addr": "0x677AC",
+      "cave": true,
+      "asm": "movs r0, #4; b #0x677b0"
+    },
+    {
+      "note": "set_mode @0x677B0: r0 = mode for the panel channel S[0xE35] (if enabled); S+0x441 = 0xFF (recompute measurements); redraw the channel plate",
+      "addr": "0x677B0",
+      "cave": true,
+      "asm": "movw ip, #0x198; movt ip, #0x2000; ldrb.w r1, [ip, #0xe35]; ldrb.w r2, [ip, #0xa]; lsrs r2, r1; lsls r2, r2, #0x1f; beq done; movw r2, #0xff18; movt r2, #0x2000; strb r0, [r2, r1]; movs r2, #0xff; strb.w r2, [ip, #0x441]; adds r0, r1, #7; b #0x13c84; done: bx lr"
+    },
+    {
+      "note": "clear_mode @0x677F0: stock 1X/10X/100X pressed: clear our mode of the panel channel (if set and enabled)",
+      "addr": "0x677F0",
+      "cave": true,
+      "asm": "movw ip, #0x198; movt ip, #0x2000; ldrb.w r1, [ip, #0xe35]; ldrb.w r2, [ip, #0xa]; lsrs r2, r1; lsls r2, r2, #0x1f; beq done; movw r2, #0xff18; movt r2, #0x2000; ldrb r3, [r2, r1]; cmp r3, #0; beq done; movs r3, #0; strb r3, [r2, r1]; movs r3, #0xff; strb.w r3, [ip, #0x441]; adds r0, r1, #7; b #0x13c84; done: bx lr"
+    },
+    {
+      "note": "stock_probe_0 @0x67830: clear our mode, then the stock handler 0x49C04",
+      "addr": "0x67830",
+      "cave": true,
+      "asm": "push {r4, lr}; bl #0x677f0; pop.w {r4, lr}; b #0x49c04"
+    },
+    {
+      "note": "stock_probe_1 @0x67840: clear our mode, then the stock handler 0x49C40",
+      "addr": "0x67840",
+      "cave": true,
+      "asm": "push {r4, lr}; bl #0x677f0; pop.w {r4, lr}; b #0x49c40"
+    },
+    {
+      "note": "stock_probe_2 @0x67850: clear our mode, then the stock handler 0x49C88",
+      "addr": "0x67850",
+      "cave": true,
+      "asm": "push {r4, lr}; bl #0x677f0; pop.w {r4, lr}; b #0x49c88"
+    },
+    {
+      "note": "vdiv_label2 @0x67880: CH2 V/div label: r1 = 0x5A24C, r0 = stock index -> r0",
+      "addr": "0x67880",
+      "cave": true,
+      "asm": "movw ip, #0xff19; movt ip, #0x2000; ldrb.w ip, [ip]; cmp.w ip, #0; bne ours; movw r0, #0x29e; movt r0, #0x2000; ldrb r0, [r0]; ubfx r0, r0, #2, #2; add.w r0, r0, r0, lsl #1; movw ip, #0x1c4; movt ip, #0x2000; ldrb.w ip, [ip]; add.w r0, r0, ip, lsr #4; ldr.w r0, [r1, r0, lsl #2]; bx lr; ours: movw r1, #0x1c4; movt r1, #0x2000; ldrb r0, [r1]; lsrs r0, r0, #4; cmp.w ip, #1; bne amp; movw r1, #0x7030; movt r1, #0x6; ldr.w r0, [r1, r0, lsl #2]; bx lr; amp: sub.w ip, ip, #1; add.w ip, ip, ip, lsl #1; add r0, ip; movw r1, #0x7060; movt r1, #0x6; ldr.w r0, [r1, r0, lsl #2]; bx lr"
+    },
+    {
+      "note": "probe_label_font1 @0x67940: CH1 probe label args: [sp] = text, [sp+4] = 12 px font in clamp modes, else the stock font r8",
+      "addr": "0x67940",
+      "cave": true,
+      "asm": "str r0, [sp]; movw ip, #0xff18; movt ip, #0x2000; ldrb.w ip, [ip]; cmp.w ip, #2; blo stock; movw ip, #0x1044; movt ip, #0x2000; str.w ip, [sp, #4]; bx lr; stock: str.w r8, [sp, #4]; bx lr"
+    },
+    {
+      "note": "probe_label_font2 @0x67980: CH2 probe label args: [sp] = text, [sp+4] = 12 px font in clamp modes, else the stock font r8",
+      "addr": "0x67980",
+      "cave": true,
+      "asm": "str r0, [sp]; movw ip, #0xff19; movt ip, #0x2000; ldrb.w ip, [ip]; cmp.w ip, #2; blo stock; movw ip, #0x1044; movt ip, #0x2000; str.w ip, [sp, #4]; bx lr; stock: str.w r8, [sp, #4]; bx lr"
+    }
+  ]
+}

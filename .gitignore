@@ -19,3 +19,5 @@ __pycache__/
 !backup/*.bin
 # brainstorm mockups
 .superpowers/
+# owner recordings from tools/host/dmm-panel
+2D15P-*.csv

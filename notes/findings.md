@@ -212,3 +212,95 @@ Addresses are MCU addresses (file offset + 0x11000). Stock V2.7.0.7, CRC32 B43E8
   flash (the 0xCC0123-like hits are x/y pairs).
 - **Owner decision 2026-12-02: keep the splash.** Removing it needs a new
   write to the bootloader or to the hidden external flash; not worth the risk.
+
+## 2026-12-02 — UA 1.6 battery percentage (for module battery-pct)
+
+- Curve (UA 1.6 @0x6C620, extracted by tools/ua_curve.py -> firmware/modules/data/battery_curve.json):
+  mV 4160, 4020, 3950, 3910, 3880, 3850, 3820, 3780, 3740, 3710, 3680 for 100..0 % (10 % steps),
+  linear interpolation between points; >= 4160 -> 100, < 3680 -> 0.
+- UA converts its averaged ADC word to mV as raw * 6600 / 65520 (rounded: +0x7FF8). The averaged
+  value lives at 0x2000FFF0 (low 16 bits; high 16 = marker 0xB7A5); without the marker UA falls
+  back to stock +0xE31.
+- Smoothing state at 0x2000FFE4: +0 last-change tick, +4 follow-window start, +8 shown % | 0xA5C3<<16.
+  Rules: 60 s (0xEA60) after the window start shown = real; then shown never rises and drops by 1
+  when the real value is lower and 15000 ms passed (3000 ms if 5 or more behind). Red (0xF800) < 20 %.
+- UA keeps its state in RAM above the initial main stack top 0x2000FB30 (0x2000FFE4..0x2000FFF3).
+
+## 2026-12-02 — continuity beep, diode reading, '.OL' (for module dmm-diode)
+
+- Buzzer: block 0x40046890. Start = duty -> +0x10, clear bit 1 of +0xC, +4 = 2, clear bit 1 of +0,
+  +8 = 0 (running); +8 = 1 stops. The display/key task (0x451E2) counts byte 0x2000341C while
+  running and stops at 0x15 (21 loop passes). Key beeps use volume S+0xE2A as duty; continuity uses
+  0xC8 and ignores volume.
+- Continuity beep: IRQ38 0x1A3F0 (shared with touch), GPIO 0x40041800 bit 9 (DMM chip comparator,
+  inferred), pages 1-2, S+0x460 in {0,3} -> start + counter 0. Not gated by HOLD/OL.
+- Diode reading: S+0x464 float, S+0x46C = prefix (0 mV, 1 V, from packet byte 7 bit 0 at 0x43DB4);
+  overload = token S+0x469 = 2 with the reading forced to 20.0 (0x43B5E). The packet task returns
+  early while HOLD is on (0x43A1C). Single exit of the per-packet path: 0x43E88 'bl 0x142C8'.
+- '.OL': only at 0x7B253, only reached through token table 0x5A3C4 slot 2 (users 0x269FA big
+  reading, 0x286A8 small widget). Drawn alignment of 'OL' to check on the device.
+
+## 2026-12-02 — stock battery measurement and icon (for module battery-pct)
+
+- 0x14B30 runs once a second (from 0x46218): ADC0 start [0x40049004] |= 1, poll [0x40049010] bit 0,
+  data [0x40049014] & 0xFFF; V = raw * 3.3 / 4095 * 2. Coarse level S+0xE31 (100/90/../15/5 from
+  thresholds 4.06/3.98/3.92/3.87/3.82/3.79/3.77/3.74/3.68 V, falling only; min kept at 0x2000018A).
+  Level 5 (<= 3.68 V) -> low-battery popup (widget 0x25) and 0x31DF0(0x55) power-off after ~10 s.
+  The first 5 calls after reset skip the ADC (S+0xE30 < 5).
+- Charging: S+0xE32 bit 7, set by GPIO IRQ 0x1A3F0 (status [0x4004181C] bit 15; it disables the IRQ
+  at [0x40041814] bit 15). 0x14B30 skips the ADC while it is set; the icon draw function clears bit 7
+  and re-enables the IRQ.
+- Icon = widget 15 (440,15 28x14, fn 0x26461; multimeter and generator) and widget 6 (457,10 16x9, fn
+  0x2BB65; scope with S+0x30 == 0). Drawn with 0x2FB14 rounded rects (x, y, w, h, [sp] radius,
+  [sp+4] border colour, [sp+8] fill colour, [sp+12]) and pixel stores into the clip struct 0x20000FE0.
+- 12 px font object 0x20001044 ('100%' = 25 px). keystone needs KS_MODE_V8 for udiv.
+
+## 2026-12-02 — probe-dependent scope readouts (for module probe-ext; map in tests/test_probe_map.py)
+
+- Probe of channel ch = (S[0x106] >> 2*ch) & 3; V/div index = (S[0x2C] >> 4*ch) & 0xF.
+- Every voltage readout scales by pow(10, e), e from i2d (0x5454E) of an integer:
+  measurements Vrms/Avg/Vpp/Vmax/Vmin (task 0x4298C) e = probe, i2d at 0x42F46/0x430A8/0x431C8/0x432F0/
+  0x4341C, channel shift at [sp,#0x38]; cursors Y1/Y2/dY e = probe + vdiv/3, i2d at 0x20020/0x2013A/
+  0x20248; trigger level e = probe, i2d at 0x1F506 (channel S[4]). Units auto-scale by /1000 from index 8.
+- Unit strings: measurements 0x5A538[idx] read by 'ldr.w r3,[r0,r7,lsl #2]' at 0x1FA88/0x1FAD2/0x1FB04/
+  0x1FB28; cursors table 0x5A568 (movw at 0x20B58); trigger '%.2fmV'/'%.2fV' via addw at 0x1F580/0x1F5AA.
+- Plates: CH1 0x2C1E0, CH2 0x2C3A0; probe label 0x5A240[probe], V/div 0x5A24C[probe*3+vdiv] (17 entries
+  5mV..1000V; CH2 code does not mask with &3).
+- No probe-dependent voltage comes from the FPGA (frequency and time readouts do not depend on the
+  probe), so in clamp mode every voltage readout can be shown in amps; no '—' is needed.
+- Vertical panel: draw 0x23018 (frame 2,0x1E 0x190x0xAE; Probe row y=0xAA); touch map builder 0x4D3F0
+  (10-byte records at 0x2000326E+0xA+10n; ids 0x19/0x1A/0x1B = X1/X10/X100; catch-all id 0xFF last);
+  dispatch 0x55418[id]; handlers 0x49C04/0x49C40/0x49C88. Other panels are up to 0xF1 high.
+- Free RAM bytes (not saved, never addressed): S+0x113, S+0x3C4..0x3CF; probe-ext uses 0x2000FF18/19
+  (our region above the main stack).
+
+## 2026-12-02 — stage 6 on the device (CRC32 11E389D0)
+
+- Flash via USB Sharing (copied by the PC, SHA-256 checked) -> boots into the multimeter.
+- lang-en: top menu in 2 rows 'Horiz. Vertical Trigger Display Measure Cursor Math / X-Y Pictures
+  Calibration USB Drive Key Test Settings'; About 'Version (mod 1.0)V2.7.0.7'.
+- battery-pct: '100%' in yellow while on USB (charging).
+- dmm-diode: open probes 'OL' without the dot; shorted probes beep continuously.
+- dmm-stream + dmm-panel: Connected (COM8), Resistance / 'OL MΩ', scale, MIN/MAX/AVG, chart and CSV
+  recording work. The needle was invisible: an SVG glow filter on a vertical line (zero-width bbox)
+  -> filterUnits="userSpaceOnUse"; labels moved outside the ticks. The device sends a line every
+  loop pass (~100 lines/s, CSV ~1000 rows per 10 s, mostly repeated values).
+- dmm-panel after fixes: needle moves, big centred reading with the unit below, recording of changes
+  only — owner: OK.
+- probe-ext on the device: Vertical panel 'Probe: 1X 10X 100X 20X' + 'Clamp' row; 20X highlights at
+  once; C1 'X20 200V', Vrms/Vp-p 333.33mV -> 6.67V; 10mV/A: '1KA', Vrms/Vp-p 33.33A, trigger level
+  '-66.67A'; 1X returns to 'X1 10V' and mV. Bug: '10mV/A' wrapped onto the V/div line of the plate
+  (field 30 px) -> field widened to 46 px (centred), clamp labels in the 12 px font.
+- probe-ext fix on the device: plate labels '100mV/A' / '10mV/A' fit (12 px font, 46 px field);
+  10 mV/div -> '100mA' (100mV/A) and '1A' (10mV/A).
+- dmm-remember: Ω chosen, power off/on -> multimeter opens in Ω and the chip measures Ω (DM corner
+  0.16-0.17 Ω).
+- Backup from dmm-panel (after fixes): 'ERRERR' at CFG?28 = a command split at the device's 256-byte
+  command ring wrap; retried -> OK. backup/2D15P-config-20261202-145300.bin, CRC32 B4633041. cfg_dump.py
+  hung on the endless reading stream (*IDN? waited for 64 non-DMM bytes) -> DTR off + deadline.
+- Block bytes changed since the morning backup, mapped exactly (differential run of 0x31DF0):
+  0x10 S+0x18, 0x11 S+0x2C, 0x17 S+0x106 (0x10 = DMM function V in bits 4-6), 0x18 S+0x45,
+  0x1C9 S+0x458 / 0x1CC-0x1CE S+0x454.. (generator), 0x1E5-0x1EB S+0x21..0x27 (scope). Nothing in the
+  calibration tables S+0x138..0x3B9.
+- Regression on stage 6 (06A37136): DDS, Back, knobs (DMM function, AC/DC press, generator), REL — OK.
+  Stage 6 confirmed on the device.

@@ -9,7 +9,7 @@
 5. щуп ×20;
 6. перерахунок V→A для струмових кліщів.
 
-Контекст проєкту: [HANDOFF.md](../../../HANDOFF.md), [README.md](../../../README.md),
+Контекст проєкту: [HANDOFF.md](../../../HANDOFF.md), [README.uk.md](../../../README.uk.md),
 [notes/findings.md](../../../notes/findings.md), нотатки giray у [notes/giray/](../../../notes/giray/).
 
 ## Навіщо
