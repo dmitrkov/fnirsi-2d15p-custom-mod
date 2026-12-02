@@ -123,10 +123,94 @@
       "asm": "bl #0x67440"
     },
     {
+      "note": "handler slot 0x5547C: 0x49C05 -> stock_probe_0",
+      "addr": "0x5547C",
+      "find": "05 9c 04 00",
+      "replace": "31 78 06 00"
+    },
+    {
+      "note": "handler slot 0x55480: 0x49C41 -> stock_probe_1",
+      "addr": "0x55480",
+      "find": "41 9c 04 00",
+      "replace": "41 78 06 00"
+    },
+    {
+      "note": "handler slot 0x55484: 0x49C89 -> stock_probe_2",
+      "addr": "0x55484",
+      "find": "89 9c 04 00",
+      "replace": "51 78 06 00"
+    },
+    {
+      "note": "panel highlight @0x232E2: ldrb.w r0,[S,#0x106] -> bl probe_highlight",
+      "addr": "0x232E2",
+      "find": "94 f8 06 01",
+      "asm": "bl #0x67500"
+    },
+    {
+      "note": "panel highlight @0x233BE: ldrb.w r0,[S,#0x106] -> bl probe_highlight",
+      "addr": "0x233BE",
+      "find": "99 f8 06 01",
+      "asm": "bl #0x67500"
+    },
+    {
+      "note": "panel highlight @0x2349A: ldrb.w r0,[S,#0x106] -> bl probe_highlight",
+      "addr": "0x2349A",
+      "find": "99 f8 06 01",
+      "asm": "bl #0x67500"
+    },
+    {
+      "note": "panel frame height 0xAE -> 0xD0 (one row more)",
+      "addr": "0x23038",
+      "find": "ae 23",
+      "replace": "d0 23"
+    },
+    {
+      "note": "panel exit (channel enabled) @0x236C2: itt ne; addne sp; popne -> beq stock strike path; b.w panel_rows",
+      "addr": "0x236C2",
+      "find": "1c bf 09 b0 bd e8 f0 8f",
+      "asm": "beq #0x236ca; b #0x675d0; nop"
+    },
+    {
+      "note": "panel exit (channel disabled) @0x236E6: add sp; pop; b.w 0x2EBC8 -> b.w panel_disabled",
+      "addr": "0x236E6",
+      "find": "09 b0 bd e8 f0 4f 0b f0 6c ba",
+      "asm": "b #0x675c0; nop; nop; nop"
+    },
+    {
+      "note": "touch map: 23 -> 27 records",
+      "addr": "0x4D404",
+      "find": "17 20",
+      "replace": "1b 20"
+    },
+    {
+      "note": "touch map catch-all y1 0xCB -> 0xED (taller panel)",
+      "addr": "0x4D820",
+      "find": "cb 21",
+      "replace": "ed 21"
+    },
+    {
+      "note": "touch map end @0x4D828: add sp; pop -> b.w touch_records",
+      "addr": "0x4D828",
+      "find": "05 b0 bd e8 f0 8f",
+      "asm": "b #0x67720; nop"
+    },
+    {
+      "note": "touch dispatch @0x44148: movw r1,#0x5418 -> b.w touch_dispatch",
+      "addr": "0x44148",
+      "find": "45 f2 18 41",
+      "asm": "b #0x67760"
+    },
+    {
       "note": "probe-ext data @0x67000: exponents, label/unit pointer tables, strings",
       "addr": "0x67000",
       "cave": true,
       "replace": "80 de 27 d4 04 d1 f4 3f 00 00 00 00 00 00 f0 3f 00 00 00 00 00 00 00 40 00 00 00 00 00 00 08 40 c0 70 06 00 c4 70 06 00 cc 70 06 00 d3 70 06 00 d9 70 06 00 df 70 06 00 e5 70 06 00 eb 70 06 00 ee 70 06 00 f1 70 06 00 f4 70 06 00 f8 70 06 00 fc 70 06 00 00 71 06 00 05 71 06 00 00 00 00 00 0a 71 06 00 0e 71 06 00 13 71 06 00 18 71 06 00 1d 71 06 00 23 71 06 00 29 71 06 00 2f 71 06 00 32 71 06 00 35 71 06 00 38 71 06 00 3c 71 06 00 40 71 06 00 44 71 06 00 49 71 06 00 4e 71 06 00 53 71 06 00 57 71 06 00 5b 71 06 00 5f 71 06 00 64 71 06 00 67 71 06 00 69 71 06 00 00 00 00 00 58 32 30 00 31 30 30 6d 56 2f 41 00 31 30 6d 56 2f 41 00 31 6d 56 2f 41 00 31 30 30 6d 56 00 32 30 30 6d 56 00 34 30 30 6d 56 00 31 56 00 32 56 00 34 56 00 31 30 56 00 32 30 56 00 34 30 56 00 31 30 30 56 00 32 30 30 56 00 35 6d 41 00 31 30 6d 41 00 32 30 6d 41 00 35 30 6d 41 00 31 30 30 6d 41 00 32 30 30 6d 41 00 35 30 30 6d 41 00 31 41 00 32 41 00 35 41 00 31 30 41 00 32 30 41 00 35 30 41 00 31 30 30 41 00 32 30 30 41 00 35 30 30 41 00 31 4b 41 00 32 4b 41 00 35 4b 41 00 31 30 4b 41 00 6d 41 00 41 00 4b 41 00 25 2e 32 66 6d 41 00 25 2e 32 66 41 00 00 00 00"
+    },
+    {
+      "note": "panel data @0x674A0: handler table (ids 0x91..0x94), touch records, strings",
+      "addr": "0x674A0",
+      "cave": true,
+      "replace": "a1 77 06 00 a5 77 06 00 a9 77 06 00 ad 77 06 00 bc 00 aa 00 de 00 c1 00 91 00 44 00 cc 00 87 00 e3 00 92 00 8e 00 cc 00 c9 00 e3 00 93 00 d0 00 cc 00 03 01 e3 00 94 00 32 30 58 00 43 6c 61 6d 70 3a 00"
     },
     {
       "note": "exp_meas @0x67200: measurement exponent: r0 = stock probe, r1 = 2*ch",
@@ -193,6 +277,96 @@
       "addr": "0x67440",
       "cave": true,
       "asm": "movw ip, #0xff19; movt ip, #0x2000; ldrb.w ip, [ip]; cmp.w ip, #0; bne ours; ldr.w r0, [r1, r0, lsl #2]; bx lr; ours: movw r1, #0x1c4; movt r1, #0x2000; ldrb r0, [r1]; lsrs r0, r0, #4; cmp.w ip, #1; bne amp; movw r1, #0x7030; movt r1, #0x6; ldr.w r0, [r1, r0, lsl #2]; bx lr; amp: sub.w ip, ip, #1; add.w ip, ip, ip, lsl #1; add r0, ip; movw r1, #0x7060; movt r1, #0x6; ldr.w r0, [r1, r0, lsl #2]; bx lr"
+    },
+    {
+      "note": "probe_highlight @0x67500: stock button highlight: S+0x106, or 0xFF (no stock button selected) when our mode is set for channel r1",
+      "addr": "0x67500",
+      "cave": true,
+      "asm": "movw r0, #0x29e; movt r0, #0x2000; ldrb r0, [r0]; movw r2, #0xff18; movt r2, #0x2000; ldrb r2, [r2, r1]; cmp r2, #0; beq done; movs r0, #0xff; done: bx lr"
+    },
+    {
+      "note": "panel_button @0x67520: button r0 = x, r1 = y, r2 = w, r3 = text; sl = selected, fp = channel enabled; as the stock buttons: rect + text (font 0x20001074) + strike when disabled",
+      "addr": "0x67520",
+      "cave": true,
+      "asm": "push {r4, r5, r6, r7, r8, lr}; sub sp, #24; movw r4, #0x198; movt r4, #0x2000; mov r5, r0; mov r6, r1; mov r7, r2; mov r8, r3; movw r0, #0xffff; cmp.w sl, #0; beq plain; ldrb.w r1, [r4, #0xe2b]; ldrb.w r2, [r4, #0xe35]; movw r3, #0xab30; movt r3, #7; add.w r3, r3, r1, lsl #2; ldrh.w r0, [r3, r2, lsl #1]; plain: str r0, [sp, #4]; movs r0, #2; str r0, [sp]; movs r0, #0; str r0, [sp, #8]; str r0, [sp, #12]; mov r0, r5; mov r1, r6; mov r2, r7; movs r3, #0x18; bl #0x2fb14; str.w r8, [sp]; movw r0, #0x1074; movt r0, #0x2000; str r0, [sp, #4]; movw r0, #0xffff; str r0, [sp, #8]; movs r0, #1; str r0, [sp, #12]; mov r0, r5; mov r1, r6; mov r2, r7; movs r3, #0x18; bl #0x1984c; cmp.w fp, #0; bne done; mov r0, r5; mov r1, r6; add.w r2, r5, r7; subs r2, #1; add.w r3, r6, #0x17; bl #0x2ebc8; done: add sp, #24; pop {r4, r5, r6, r7, r8, pc}"
+    },
+    {
+      "note": "panel_disabled @0x675C0: exit for a disabled channel: the stock strike of Coupling, then our rows",
+      "addr": "0x675C0",
+      "cave": true,
+      "asm": "bl #0x2ebc8; b #0x675d0"
+    },
+    {
+      "note": "panel_rows @0x675D0: draw 20X and the Clamp row, then return from 0x23018",
+      "addr": "0x675D0",
+      "cave": true,
+      "asm": "movw r4, #0x198; movt r4, #0x2000; ldrb.w r6, [r4, #0xe35]; movw r7, #0xff18; movt r7, #0x2000; ldrb r7, [r7, r6]; ldrb r0, [r4, #0xa]; adds r1, r6, #1; mov.w fp, #0; tst r0, r1; beq en; mov.w fp, #1; en: nop; movs r0, #0; cmp r7, #1; bne s0; movs r0, #1; s0: mov sl, r0; movs r0, #188; movs r1, #170; movs r2, #35; movw r3, #0x74d8; movt r3, #0x6; bl #0x67520; movw r0, #0x74dc; movt r0, #0x6; str r0, [sp]; movw r0, #0x1074; movt r0, #0x2000; str r0, [sp, #4]; movw r0, #0xffff; str r0, [sp, #8]; movs r0, #2; str r0, [sp, #12]; movs r0, #0xc; movs r1, #202; movs r2, #46; movs r3, #0x1c; bl #0x1984c; movs r0, #0; cmp r7, #2; bne s1; movs r0, #1; s1: mov sl, r0; movs r0, #68; movs r1, #204; movs r2, #68; movw r3, #0x70c4; movt r3, #0x6; bl #0x67520; movs r0, #0; cmp r7, #3; bne s2; movs r0, #1; s2: mov sl, r0; movs r0, #142; movs r1, #204; movs r2, #60; movw r3, #0x70cc; movt r3, #0x6; bl #0x67520; movs r0, #0; cmp r7, #4; bne s3; movs r0, #1; s3: mov sl, r0; movs r0, #208; movs r1, #204; movs r2, #52; movw r3, #0x70d3; movt r3, #0x6; bl #0x67520; add sp, #0x24; pop.w {r4, r5, r6, r7, r8, sb, sl, fp, pc}"
+    },
+    {
+      "note": "touch_records @0x67720: append our 4 zones (records 22..25) before the catch-all, return from 0x4D3F0",
+      "addr": "0x67720",
+      "cave": true,
+      "asm": "movw r0, #0x74b0; movt r0, #0x6; movw r1, #0x3354; movt r1, #0x2000; movs r2, #10; copy: ldr r3, [r0], #4; str r3, [r1], #4; subs r2, #1; bne copy; add sp, #0x14; pop.w {r4, r5, r6, r7, r8, sb, sl, fp, pc}"
+    },
+    {
+      "note": "touch_dispatch @0x67760: ids 0x91..0x94 -> our handlers, others -> stock table 0x55418",
+      "addr": "0x67760",
+      "cave": true,
+      "asm": "sub.w r1, r0, #0x91; cmp r1, #4; blo ours; movw r1, #0x5418; b #0x4414c; ours: movw r0, #0x74a0; movt r0, #0x6; ldr.w r0, [r0, r1, lsl #2]; blx r0; b #0x44156"
+    },
+    {
+      "note": "set_mode_1 @0x677A0: touch id 0x91",
+      "addr": "0x677A0",
+      "cave": true,
+      "asm": "movs r0, #1; b #0x677b0"
+    },
+    {
+      "note": "set_mode_2 @0x677A4: touch id 0x92",
+      "addr": "0x677A4",
+      "cave": true,
+      "asm": "movs r0, #2; b #0x677b0"
+    },
+    {
+      "note": "set_mode_3 @0x677A8: touch id 0x93",
+      "addr": "0x677A8",
+      "cave": true,
+      "asm": "movs r0, #3; b #0x677b0"
+    },
+    {
+      "note": "set_mode_4 @0x677AC: touch id 0x94",
+      "addr": "0x677AC",
+      "cave": true,
+      "asm": "movs r0, #4; b #0x677b0"
+    },
+    {
+      "note": "set_mode @0x677B0: r0 = mode for the panel channel S[0xE35] (if enabled); S+0x441 = 0xFF (recompute measurements); redraw the channel plate",
+      "addr": "0x677B0",
+      "cave": true,
+      "asm": "movw ip, #0x198; movt ip, #0x2000; ldrb.w r1, [ip, #0xe35]; ldrb.w r2, [ip, #0xa]; lsrs r2, r1; lsls r2, r2, #0x1f; beq done; movw r2, #0xff18; movt r2, #0x2000; strb r0, [r2, r1]; movs r2, #0xff; strb.w r2, [ip, #0x441]; adds r0, r1, #7; b #0x13c84; done: bx lr"
+    },
+    {
+      "note": "clear_mode @0x677F0: stock 1X/10X/100X pressed: clear our mode of the panel channel (if set and enabled)",
+      "addr": "0x677F0",
+      "cave": true,
+      "asm": "movw ip, #0x198; movt ip, #0x2000; ldrb.w r1, [ip, #0xe35]; ldrb.w r2, [ip, #0xa]; lsrs r2, r1; lsls r2, r2, #0x1f; beq done; movw r2, #0xff18; movt r2, #0x2000; ldrb r3, [r2, r1]; cmp r3, #0; beq done; movs r3, #0; strb r3, [r2, r1]; movs r3, #0xff; strb.w r3, [ip, #0x441]; adds r0, r1, #7; b #0x13c84; done: bx lr"
+    },
+    {
+      "note": "stock_probe_0 @0x67830: clear our mode, then the stock handler 0x49C04",
+      "addr": "0x67830",
+      "cave": true,
+      "asm": "push {r4, lr}; bl #0x677f0; pop.w {r4, lr}; b #0x49c04"
+    },
+    {
+      "note": "stock_probe_1 @0x67840: clear our mode, then the stock handler 0x49C40",
+      "addr": "0x67840",
+      "cave": true,
+      "asm": "push {r4, lr}; bl #0x677f0; pop.w {r4, lr}; b #0x49c40"
+    },
+    {
+      "note": "stock_probe_2 @0x67850: clear our mode, then the stock handler 0x49C88",
+      "addr": "0x67850",
+      "cave": true,
+      "asm": "push {r4, lr}; bl #0x677f0; pop.w {r4, lr}; b #0x49c88"
     }
   ]
 }
