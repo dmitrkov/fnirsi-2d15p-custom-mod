@@ -285,3 +285,5 @@ Addresses are MCU addresses (file offset + 0x11000). Stock V2.7.0.7, CRC32 B43E8
   recording work. The needle was invisible: an SVG glow filter on a vertical line (zero-width bbox)
   -> filterUnits="userSpaceOnUse"; labels moved outside the ticks. The device sends a line every
   loop pass (~100 lines/s, CSV ~1000 rows per 10 s, mostly repeated values).
+- dmm-panel after fixes: needle moves, big centred reading with the unit below, recording of changes
+  only — owner: OK.
