@@ -17,3 +17,5 @@ __pycache__/
 !docs/**/*.png
 # Device config backups (owner data, no secrets)
 !backup/*.bin
+# brainstorm mockups
+.superpowers/
