@@ -239,3 +239,18 @@ Addresses are MCU addresses (file offset + 0x11000). Stock V2.7.0.7, CRC32 B43E8
   early while HOLD is on (0x43A1C). Single exit of the per-packet path: 0x43E88 'bl 0x142C8'.
 - '.OL': only at 0x7B253, only reached through token table 0x5A3C4 slot 2 (users 0x269FA big
   reading, 0x286A8 small widget). Drawn alignment of 'OL' to check on the device.
+
+## 2026-12-02 — stock battery measurement and icon (for module battery-pct)
+
+- 0x14B30 runs once a second (from 0x46218): ADC0 start [0x40049004] |= 1, poll [0x40049010] bit 0,
+  data [0x40049014] & 0xFFF; V = raw * 3.3 / 4095 * 2. Coarse level S+0xE31 (100/90/../15/5 from
+  thresholds 4.06/3.98/3.92/3.87/3.82/3.79/3.77/3.74/3.68 V, falling only; min kept at 0x2000018A).
+  Level 5 (<= 3.68 V) -> low-battery popup (widget 0x25) and 0x31DF0(0x55) power-off after ~10 s.
+  The first 5 calls after reset skip the ADC (S+0xE30 < 5).
+- Charging: S+0xE32 bit 7, set by GPIO IRQ 0x1A3F0 (status [0x4004181C] bit 15; it disables the IRQ
+  at [0x40041814] bit 15). 0x14B30 skips the ADC while it is set; the icon draw function clears bit 7
+  and re-enables the IRQ.
+- Icon = widget 15 (440,15 28x14, fn 0x26461; multimeter and generator) and widget 6 (457,10 16x9, fn
+  0x2BB65; scope with S+0x30 == 0). Drawn with 0x2FB14 rounded rects (x, y, w, h, [sp] radius,
+  [sp+4] border colour, [sp+8] fill colour, [sp+12]) and pixel stores into the clip struct 0x20000FE0.
+- 12 px font object 0x20001044 ('100%' = 25 px). keystone needs KS_MODE_V8 for udiv.
