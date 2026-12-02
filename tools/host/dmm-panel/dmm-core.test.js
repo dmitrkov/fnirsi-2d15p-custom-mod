@@ -66,3 +66,20 @@ test('every function has EN and UK names', () => {
     'FREQ', 'NCV', 'LIVE', 'AUTO', 'TEST'];
   for (const f of fns) assert.ok(FN_NAMES[f] && FN_NAMES[f].en && FN_NAMES[f].uk, f);
 });
+
+test('recorder writes header then rows and stops on close', async () => {
+  const { Recorder } = require('./dmm-core.js');
+  const lines = [];
+  let closed = 0;
+  const writable = { write: async s => { lines.push(s); }, close: async () => { closed += 1; } };
+  const rec = new Recorder(writable);
+  rec.write('2026-12-02T12:00:00.000Z', parseLine('DMM,DCV,1.000,V,0'));
+  rec.write('2026-12-02T12:00:01.000Z', parseLine('DMM,DCV,OL,V,0'));
+  await rec.close();
+  await rec.close();                                   // idempotent
+  rec.write('2026-12-02T12:00:02.000Z', parseLine('DMM,DCV,2.000,V,0'));
+  assert.deepEqual(lines, ['time,function,value,unit,hold\n',
+    '2026-12-02T12:00:00.000Z,DCV,1.000,V,0\n', '2026-12-02T12:00:01.000Z,DCV,OL,V,0\n']);
+  assert.equal(rec.rows, 2);
+  assert.equal(closed, 1);
+});
