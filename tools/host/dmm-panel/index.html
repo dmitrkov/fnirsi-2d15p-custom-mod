@@ -35,12 +35,14 @@
   .tile { background:var(--glass); border:1px solid var(--line); border-radius:16px; padding:14px 16px; backdrop-filter:blur(8px); }
   .lbl { font-size:11px; color:var(--muted); text-transform:uppercase; letter-spacing:.12em; }
   .fn { font-size:15px; color:var(--soft); margin-top:4px; min-height:20px; }
-  .num { font-size:clamp(48px, 9vw, 96px); font-weight:800; letter-spacing:-.02em; line-height:1.05; margin:6px 0 4px;
+  .reading { display:flex; flex-direction:column; container-type:inline-size; }
+  .big { flex:1; display:flex; flex-direction:column; align-items:center; justify-content:center; text-align:center; }
+  .num { font-size:clamp(56px, 22cqi, 190px); font-weight:800; letter-spacing:-.03em; line-height:1;
          background:linear-gradient(90deg, #9ad0ff, #c9a7ff); -webkit-background-clip:text; background-clip:text; color:transparent;
          font-variant-numeric:tabular-nums; white-space:nowrap; }
-  .num small { font-size:.4em; -webkit-text-fill-color:#c9a7ff; margin-left:.15em; }
   .num.ol { background:linear-gradient(90deg, #ff9ab0, #ff7ad9); -webkit-background-clip:text; background-clip:text; }
-  .chips { display:flex; gap:6px; min-height:24px; }
+  .unit { font-size:clamp(20px, 7cqi, 60px); font-weight:600; color:#c9a7ff; line-height:1.1; min-height:1.1em; margin-top:.15em; }
+  .chips { display:flex; gap:6px; min-height:24px; justify-content:center; }
   .chip { font-size:11px; padding:3px 9px; border-radius:99px; background:rgba(154,208,255,.15); color:#cfe6ff; }
   .chip.hold { background:rgba(255,205,90,.18); color:#ffe2a0; }
   .hint { color:var(--muted); font-size:13px; margin-top:10px; min-height:18px; }
@@ -68,10 +70,13 @@
   </header>
 
   <div class="grid">
-    <div class="tile">
+    <div class="tile reading">
       <div class="lbl" data-i18n="reading">Reading</div>
       <div class="fn" id="fn">—</div>
-      <div class="num" id="num">—</div>
+      <div class="big">
+        <div class="num" id="num">—</div>
+        <div class="unit" id="unit"></div>
+      </div>
       <div class="chips" id="chips"></div>
       <div class="hint" id="hint"></div>
     </div>
@@ -205,9 +210,8 @@ function showReading(r) {
   $('fn').textContent = FN_NAMES[r.fn][lang];
   const num = $('num');
   num.classList.toggle('ol', r.value === null && r.text === 'OL');
-  num.innerHTML = '';
-  num.append(r.text || '—');
-  if (r.unit) { const s = document.createElement('small'); s.textContent = showUnit(r.unit); num.append(s); }
+  num.textContent = r.text || '—';
+  $('unit').textContent = r.unit ? showUnit(r.unit) : '';
   const chips = $('chips'); chips.innerHTML = '';
   if (r.hold) { const c = document.createElement('span'); c.className = 'chip hold'; c.textContent = 'HOLD'; chips.append(c); }
 }
