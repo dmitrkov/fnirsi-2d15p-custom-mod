@@ -132,3 +132,21 @@ Addresses are MCU addresses (file offset + 0x11000). Stock V2.7.0.7, CRC32 B43E8
   trigger level <-> delay (confirmed on the device). Owner asked for AC/DC
   on it in the DMM: knobs now sends event 20 on page 1 to 0x2CAA0 (the stock
   Intensity-press handler, event 19). Events 11/12 set +0xA (CH1/CH2 keys).
+- Stage4 image (CRC32 7E5B44F0) flashed: large knob press on the DMM = AC/DC
+  (as Intensity), scope press still trigger level/delay. OK on the device.
+- DDS key on the device: short DMM->scope, scope->DMM, generator->DMM; long
+  DMM->generator, scope->generator, generator->scope; no second action on
+  release after a long press. All OK (dds-key confirmed).
+- Power short = Back on the device: DMM->scope, generator->scope, scope menu
+  and panels (Menu, Meas/Trigger) close, scope without panels: nothing;
+  power-on press (tried 2-3 times) does not leave the DMM; Back works a few
+  seconds after boot; long press still powers off. All OK (power-back).
+- REL on the device (Ohm, shorted probes): long Run -> REL marker, ~0.00;
+  open -> OL with REL kept; short Run = HOLD; long Run again clears REL;
+  function change clears REL. All OK (rel).
+- Generator on the device (stage4): "Step:" drawn over the frequency box ->
+  **0x1984C takes absolute screen coordinates**, not widget-relative.
+  Vertical press did nothing: event 10 is the **Display** key (opens Display
+  on the scope). Scope check: Vertical press = nothing (event 22, raw 15),
+  Horizontal press = timebase 100/50 ms toggle (event 21, raw 11, 0x2CCFC).
+  Fixed: step on event 22, Display stays stock, text at (320,248) 150x18.

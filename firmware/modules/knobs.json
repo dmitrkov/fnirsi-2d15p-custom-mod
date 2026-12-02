@@ -1,6 +1,6 @@
 {
   "name": "knobs",
-  "description": "Knob behaviour on the multimeter and generator pages. Wish 5: on the multimeter page the large (Trigger) knob selects the function in icon order (Auto..A = +0x460 0..7), stops at both ends, via the stock touch path 0x47412. Wish 9: on the generator page Vertical = frequency by step (press = next step 1k/10k/100k/1M/1/10/100 Hz, shown under the rows), Horizontal = amplitude and Trigger = duty (Square) through the stock arrow handlers; nothing while the keypad is open. Writes only generator settings fields (+0x450..+0x459, approved exception) and the step byte 0x2000060B (unused by stock). Large knob press on the multimeter page = Intensity press (AC/DC, stock 0x2CAA0). Other pages: stock handlers. Directions follow the key-test counters (to be confirmed on the device).",
+  "description": "Knob behaviour on the multimeter and generator pages. Wish 5: on the multimeter page the large (Trigger) knob selects the function in icon order (Auto..A = +0x460 0..7), stops at both ends, via the stock touch path 0x47412. Wish 9: on the generator page Vertical = frequency by step (press = event 22 = next step 1k/10k/100k/1M/1/10/100 Hz, shown under the rows), Horizontal = amplitude and Trigger = duty (Square) through the stock arrow handlers; nothing while the keypad is open. Writes only generator settings fields (+0x450..+0x459, approved exception) and the step byte 0x2000060B (unused by stock). Large knob press on the multimeter page = Intensity press (AC/DC, stock 0x2CAA0). Other pages: stock handlers. Directions follow the key-test counters (to be confirmed on the device).",
   "patches": [
     {
       "note": "type-1 handler table: id 25 (large knob, counter-clockwise) 0x2D401 -> knob_prev",
@@ -33,9 +33,9 @@
       "asm": "push {r4, lr}; sub sp, #8; mov r4, r1; movs r2, #0; strb.w r2, [r4, #0xe24]; b.w #0x47412"
     },
     {
-      "note": "handler table id 10 (Vertical press) 0x2C7F1 -> step_press",
-      "addr": "0x553BC",
-      "find": "f1 c7 02 00",
+      "note": "handler table id 22 (Vertical knob press; stock: key-test only) 0x2CD3D -> step_press",
+      "addr": "0x553EC",
+      "find": "3d cd 02 00",
       "replace": "01 69 06 00"
     },
     {
@@ -99,16 +99,16 @@
       "asm": "ldrb.w r0, [r1, #0xe34]; cmp r0, #0; bne done; ldrb.w r0, [r1, #0x451]; cmp r0, #3; beq done; cmp r0, #4; beq done; push {r4, r5, r6, lr}; sub sp, #8; mov r4, r1; movw r5, #0x8480; movt r5, #0x1e; cbnz r0, nonsine; movw r5, #0x9680; movt r5, #0x98; nonsine: movw r3, #0x60b; movt r3, #0x2000; ldrb r3, [r3]; cmp r3, #6; bls ok; movs r3, #0; ok: movw r6, #0x6a40; movt r6, #0x6; ldr.w r3, [r6, r3, lsl #2]; ldr.w r0, [r4, #0x454]; cbz r2, down; adds r0, r0, r3; cmp r0, r5; bls store; mov r0, r5; b store; down: cmp r0, r3; bhi sub; movs r0, #1; b store; sub: subs r0, r0, r3; store: str.w r0, [r4, #0x454]; movs r0, #0x1e; bl #0x13c84; movw r0, #0x324c; movt r0, #0x2000; ldr r0, [r0]; cbz r0, out; movs r0, #0x10; strb.w r0, [sp]; movw r0, #0x3250; movt r0, #0x2000; ldr r0, [r0]; mov r1, sp; movs r2, #0; bl #0x50dc4; out: add sp, #8; pop {r4, r5, r6, pc}; done: bx lr"
     },
     {
-      "note": "step_press (Vertical press): page 3 and keypad closed -> step = (step + 1) % 7 at 0x2000060B, redraw widget 0x1E; else stock 0x2C7F0",
+      "note": "step_press (Vertical press, event 22): page 3 and keypad closed -> step = (step + 1) % 7 at 0x2000060B, redraw widget 0x1E; else stock 0x2CD3C",
       "addr": "0x66900",
       "cave": true,
-      "asm": "movw r1, #0x198; movt r1, #0x2000; ldrb.w r0, [r1, #0xe33]; cmp r0, #3; beq gen; b.w #0x2c7f0; gen: ldrb.w r0, [r1, #0xe34]; cbnz r0, done; movw r2, #0x60b; movt r2, #0x2000; ldrb r0, [r2]; adds r0, #1; cmp r0, #7; blo st; movs r0, #0; st: strb r0, [r2]; movs r0, #0x1e; b.w #0x13c84; done: bx lr"
+      "asm": "movw r1, #0x198; movt r1, #0x2000; ldrb.w r0, [r1, #0xe33]; cmp r0, #3; beq gen; b.w #0x2cd3c; gen: ldrb.w r0, [r1, #0xe34]; cbnz r0, done; movw r2, #0x60b; movt r2, #0x2000; ldrb r0, [r2]; adds r0, #1; cmp r0, #7; blo st; movs r0, #0; st: strb r0, [r2]; movs r0, #0x1e; b.w #0x13c84; done: bx lr"
     },
     {
-      "note": "draw_params: stock generator rows 0x28A10, then \"Step: ...\" (16 px font 0x200010A4, white) at widget (330,124) 140x18; not for DC/Noise",
+      "note": "draw_params: stock generator rows 0x28A10, then \"Step: ...\" (16 px font 0x200010A4, white) at screen (320,248) 150x18 (0x1984C takes absolute coordinates), under the rows; not for DC/Noise",
       "addr": "0x66940",
       "cave": true,
-      "asm": "push {r4, lr}; sub sp, #16; bl #0x28a10; movw r1, #0x198; movt r1, #0x2000; ldrb.w r0, [r1, #0x451]; cmp r0, #3; beq out; cmp r0, #4; beq out; movw r2, #0x60b; movt r2, #0x2000; ldrb r2, [r2]; cmp r2, #6; bls ok; movs r2, #0; ok: movw r0, #0x69c0; movt r0, #0x6; add.w r0, r0, r2, lsl #4; str r0, [sp]; movw r0, #0x10a4; movt r0, #0x2000; str r0, [sp, #4]; movw r0, #0xffff; str r0, [sp, #8]; movs r0, #1; str r0, [sp, #0xc]; movw r0, #330; movs r1, #124; movs r2, #140; movs r3, #18; bl #0x1984c; out: add sp, #16; pop {r4, pc}"
+      "asm": "push {r4, lr}; sub sp, #16; bl #0x28a10; movw r1, #0x198; movt r1, #0x2000; ldrb.w r0, [r1, #0x451]; cmp r0, #3; beq out; cmp r0, #4; beq out; movw r2, #0x60b; movt r2, #0x2000; ldrb r2, [r2]; cmp r2, #6; bls ok; movs r2, #0; ok: movw r0, #0x69c0; movt r0, #0x6; add.w r0, r0, r2, lsl #4; str r0, [sp]; movw r0, #0x10a4; movt r0, #0x2000; str r0, [sp, #4]; movw r0, #0xffff; str r0, [sp, #8]; movs r0, #1; str r0, [sp, #0xc]; movw r0, #320; movs r1, #248; movs r2, #150; movs r3, #18; bl #0x1984c; out: add sp, #16; pop {r4, pc}"
     },
     {
       "note": "step text 0",

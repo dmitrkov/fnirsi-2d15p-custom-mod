@@ -8,7 +8,10 @@ stock on-screen arrow handlers. Knobs do nothing while the keypad is open
 (+0xE34 != 0). The step is drawn under the generator rows.
 
 Directions: events 29, 27, 26 count up on the key-test page (taken as
-clockwise); to be confirmed on the device.
+clockwise; 26 confirmed on the device 2026-12-02). Vertical press = event 22
+(no stock action outside the key-test page; device 2026-12-02); event 10 is
+the Display key and stays stock. Text coordinates of 0x1984C are absolute
+screen coordinates (device 2026-12-02): the step goes under the rows.
 """
 import json
 import struct
@@ -31,8 +34,8 @@ GENERATOR_FIELDS = set(range(S + 0x450, S + 0x45A))
 EVENT_QUEUE, SYNC_QUEUE, SYNC_HANDLE = 0x2000324C, 0x20003250, 0x2222
 QUEUE_SEND, POST_WIDGET, DRAW_TEXT, GEN_DRAW = 0x50DC4, 0x13C84, 0x1984C, 0x28A10
 AMP_DOWN, AMP_UP, DUTY_DOWN, DUTY_UP = 0x48A00, 0x48AA0, 0x48B90, 0x48C40
-TRIG_CCW, TRIG_CW, HOR_CW, HOR_CCW, VERT_CW, VERT_CCW, VERT_PRESS = 25, 26, 27, 28, 29, 30, 10
-STOCK = {HOR_CW: 0x2D7D0, HOR_CCW: 0x2D80C, VERT_CW: 0x2D848, VERT_CCW: 0x2D8C0, VERT_PRESS: 0x2C7F0,
+TRIG_CCW, TRIG_CW, HOR_CW, HOR_CCW, VERT_CW, VERT_CCW, VERT_PRESS = 25, 26, 27, 28, 29, 30, 22
+STOCK = {HOR_CW: 0x2D7D0, HOR_CCW: 0x2D80C, VERT_CW: 0x2D848, VERT_CCW: 0x2D8C0, VERT_PRESS: 0x2CD3C,
          TRIG_CCW: 0x2D400, TRIG_CW: 0x2D5E8}
 SINE, SQUARE, RAMP, DC, NOISE = 0, 1, 2, 3, 4
 HANDLERS, PARAMS_WIDGET_FN = 0x55398, 0x59D20 + 0x1E * 16 + 0xC
@@ -173,19 +176,32 @@ def draw_params(img, wave, step):
     emu.call(func)
     order = [a for a, _ in emu.calls if a in (GEN_DRAW, DRAW_TEXT)]
     texts = [emu.read_str(emu.read_u32(sp)) for a, *_, sp in emu.call_args if a == DRAW_TEXT]
-    return order, texts
+    boxes = [(r0, r1, r2, r3) for a, r0, r1, r2, r3, sp in emu.call_args if a == DRAW_TEXT]
+    return order, texts, boxes
 
 
 @pytest.mark.parametrize('step', range(7))
 def test_step_is_drawn_after_the_stock_rows(image, step):
-    order, texts = draw_params(image, SINE, step)
+    order, texts, _ = draw_params(image, SINE, step)
     assert order == [GEN_DRAW, DRAW_TEXT]
     assert texts == ['Step: ' + STEP_TEXT[step]]
 
 
+def test_step_is_drawn_under_the_rows(image):
+    # absolute screen box: below the duty row (Square, y ~217..241), inside widget 0x1E (y 124..269)
+    [(x, y, w, h)] = draw_params(image, SINE, 0)[2]
+    assert (x, y, w, h) == (320, 248, 150, 18)
+    assert y + h <= 269 and x + w <= 480
+
+
 @pytest.mark.parametrize('wave', [DC, NOISE])
 def test_no_step_without_frequency(image, wave):
-    assert draw_params(image, wave, 0) == ([GEN_DRAW], [])
+    assert draw_params(image, wave, 0) == ([GEN_DRAW], [], [])
+
+
+def test_display_key_stays_stock(image, stock):
+    off = HANDLERS - 0x11000 + 4 * (10 - 1)
+    assert image[off:off + 4] == stock[off:off + 4]
 
 
 # --- calibration guard -----------------------------------------------------
