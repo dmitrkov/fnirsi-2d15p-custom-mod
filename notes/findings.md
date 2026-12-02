@@ -212,3 +212,16 @@ Addresses are MCU addresses (file offset + 0x11000). Stock V2.7.0.7, CRC32 B43E8
   flash (the 0xCC0123-like hits are x/y pairs).
 - **Owner decision 2026-12-02: keep the splash.** Removing it needs a new
   write to the bootloader or to the hidden external flash; not worth the risk.
+
+## 2026-12-02 — UA 1.6 battery percentage (for module battery-pct)
+
+- Curve (UA 1.6 @0x6C620, extracted by tools/ua_curve.py -> firmware/modules/data/battery_curve.json):
+  mV 4160, 4020, 3950, 3910, 3880, 3850, 3820, 3780, 3740, 3710, 3680 for 100..0 % (10 % steps),
+  linear interpolation between points; >= 4160 -> 100, < 3680 -> 0.
+- UA converts its averaged ADC word to mV as raw * 6600 / 65520 (rounded: +0x7FF8). The averaged
+  value lives at 0x2000FFF0 (low 16 bits; high 16 = marker 0xB7A5); without the marker UA falls
+  back to stock +0xE31.
+- Smoothing state at 0x2000FFE4: +0 last-change tick, +4 follow-window start, +8 shown % | 0xA5C3<<16.
+  Rules: 60 s (0xEA60) after the window start shown = real; then shown never rises and drops by 1
+  when the real value is lower and 15000 ms passed (3000 ms if 5 or more behind). Red (0xF800) < 20 %.
+- UA keeps its state in RAM above the initial main stack top 0x2000FB30 (0x2000FFE4..0x2000FFF3).
