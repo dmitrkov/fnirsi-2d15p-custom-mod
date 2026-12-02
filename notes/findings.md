@@ -103,3 +103,32 @@ Addresses are MCU addresses (file offset + 0x11000). Stock V2.7.0.7, CRC32 B43E8
   verified. The DMM chip reports its own states incl. "CAL"/"PAS"/"Er1"
   (token table 0x5A3C4), so the DMM calibration most likely lives in the DMM
   chip or its own memory and is NOT in this backup. Open question.
+
+## 2026-12-02 — device log (owner's unit)
+
+- Unit runs V2.7.0.7 (Set -> Regarding). Front panel: knobs Intensity (upper,
+  = manual's "Function"), Vertical, Horizontal, large Trigger (blue ring,
+  lower right) — as mapped from the firmware.
+- **Recovery confirmed:** power off, hold large knob + short power -> USB
+  drive E: with `Screenshot file`, `Upgrade file`. Copied stock
+  2D15P_V2.7.0.7_260826.bin (CRC32 B43E8C2D, not read-only), ejected,
+  power-cycled -> "Firmware update, please wait... upgrade version:V2.7.0.7"
+  -> boots, About shows V2.7.0.7. Write path through recovery works.
+- Flashed backup-only image (stock + cfg-dump, CRC32 159F6416) via USB
+  Sharing -> boots, behaves as stock, About V2.7.0.7. Normal upgrade path OK.
+- CDC port on Windows: COM8, `USB\VID_0416&PID_50A1` ("USB Serial Device",
+  built-in driver). pyserial list_ports did not list it from Git Bash; use
+  --port COM8.
+- **Backup taken:** tools/host/cfg_dump.py --port COM8 twice -> identical,
+  4096 B, CRC32 CF8B2431, SHA-256 849794e9...a9ed, magic 0x55. Data in the
+  first 0x400 B (the 1 KB save buffer), rest 0xFF. Files in
+  firmware/work/backup/ (not in git).
+- Full mod flashed (CRC32 28326673): boots into the DMM, "< Back" drawn
+  (giray boot-draw fix works). Large knob on the DMM page: clockwise ->
+  next icon to the right, stops at Auto and A. **Event 26 = clockwise
+  confirmed** for the large knob. AC/DC (DMM secondary) is on the
+  Intensity knob press in stock (event 19 -> 0x2CAA0, per giray).
+- Large knob press = event 20 (raw 2, 0x2CCA8): on the scope it toggles
+  trigger level <-> delay (confirmed on the device). Owner asked for AC/DC
+  on it in the DMM: knobs now sends event 20 on page 1 to 0x2CAA0 (the stock
+  Intensity-press handler, event 19). Events 11/12 set +0xA (CH1/CH2 keys).

@@ -1,6 +1,6 @@
 {
   "name": "knobs",
-  "description": "Knob behaviour on the multimeter and generator pages. Wish 5: on the multimeter page the large (Trigger) knob selects the function in icon order (Auto..A = +0x460 0..7), stops at both ends, via the stock touch path 0x47412. Wish 9: on the generator page Vertical = frequency by step (press = next step 1k/10k/100k/1M/1/10/100 Hz, shown under the rows), Horizontal = amplitude and Trigger = duty (Square) through the stock arrow handlers; nothing while the keypad is open. Writes only generator settings fields (+0x450..+0x459, approved exception) and the step byte 0x2000060B (unused by stock). Other pages: stock handlers. Directions follow the key-test counters (to be confirmed on the device).",
+  "description": "Knob behaviour on the multimeter and generator pages. Wish 5: on the multimeter page the large (Trigger) knob selects the function in icon order (Auto..A = +0x460 0..7), stops at both ends, via the stock touch path 0x47412. Wish 9: on the generator page Vertical = frequency by step (press = next step 1k/10k/100k/1M/1/10/100 Hz, shown under the rows), Horizontal = amplitude and Trigger = duty (Square) through the stock arrow handlers; nothing while the keypad is open. Writes only generator settings fields (+0x450..+0x459, approved exception) and the step byte 0x2000060B (unused by stock). Large knob press on the multimeter page = Intensity press (AC/DC, stock 0x2CAA0). Other pages: stock handlers. Directions follow the key-test counters (to be confirmed on the device).",
   "patches": [
     {
       "note": "type-1 handler table: id 25 (large knob, counter-clockwise) 0x2D401 -> knob_prev",
@@ -157,6 +157,18 @@
       "addr": "0x66a40",
       "cave": true,
       "replace": "e8 03 00 00 10 27 00 00 a0 86 01 00 40 42 0f 00 01 00 00 00 0a 00 00 00 64 00 00 00"
+    },
+    {
+      "note": "handler table id 20 (large knob press) 0x2CCA9 -> large_press",
+      "addr": "0x553E4",
+      "find": "a9 cc 02 00",
+      "replace": "01 6c 06 00"
+    },
+    {
+      "note": "large_press @0x66C00: page 1 -> stock Intensity-press handler 0x2CAA0 (DMM secondary, AC/DC); else stock 0x2CCA8 (scope: trigger level <-> delay)",
+      "addr": "0x66C00",
+      "cave": true,
+      "asm": "movw r1, #0x198; movt r1, #0x2000; ldrb.w r0, [r1, #0xe33]; cmp r0, #1; beq dmm; b.w #0x2cca8; dmm: b.w #0x2caa0"
     }
   ]
 }
