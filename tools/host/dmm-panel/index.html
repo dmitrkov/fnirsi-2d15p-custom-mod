@@ -66,6 +66,7 @@
     <span class="spacer"></span>
     <button id="connect" data-i18n="connect">Connect</button>
     <button id="record" class="rec" disabled><span data-i18n="record">Record</span> <span id="timer"></span></button>
+    <button id="backup" disabled data-i18n="backup">Backup settings</button>
     <span class="seg" id="lang"><button data-lang="en">EN</button><button data-lang="uk">UK</button></span>
   </header>
 
@@ -112,13 +113,13 @@
     <canvas id="chart"></canvas>
   </div>
 
-  <footer data-i18n="footer">Listens to the device; the only thing sent is *IDN?. Needs module dmm-stream on the device and Edge or Chrome.</footer>
+  <footer data-i18n="footer">Listens to the device; sends only *IDN? and, for the backup, the read-only CFG?NN. Needs modules dmm-stream and cfg-dump on the device and Edge or Chrome.</footer>
 </div>
 
 <script src="dmm-core.js"></script>
 <script>
 'use strict';
-const { FN_NAMES, parseLine, LineSplitter, gaugeScale, Stats, Recorder, range, ChangeFilter } = DmmCore;
+const { FN_NAMES, parseLine, LineSplitter, gaugeScale, Stats, Recorder, range, ChangeFilter, crc32, dumpConfig } = DmmCore;
 
 // ---------- language ----------
 const I18N = {
@@ -127,13 +128,17 @@ const I18N = {
         waiting:'Waiting for readings: open the multimeter page on the device.', noserial:'Open this page in Edge or Chrome (Web Serial).',
         hello:'Connect the device with a USB cable and press Connect.', notdevice:'This port does not answer like a 2D15P.',
         lost:'Device disconnected.', saved:'Saved rows: ',
-        footer:'Listens to the device; the only thing sent is *IDN?. Needs module dmm-stream on the device and Edge or Chrome.' },
+        backup:'Backup settings', backingup:'Backup of the settings block: ', backupdone:'Settings saved: ',
+        backupfail:'Backup failed: ',
+        footer:'Listens to the device; sends only *IDN? and, for the backup, the read-only CFG?NN. Needs modules dmm-stream and cfg-dump on the device and Edge or Chrome.' },
   uk: { title:'Мультиметр', disconnected:'Не підключено', connecting:'Підключення…', connected:'Підключено', connect:'Підключити',
         disconnect:'Відключити', record:'Запис', stop:'Стоп', reading:'Показання', reset:'Скинути', trend:'Тренд', all:'Усе',
         waiting:'Чекаю показань: відкрийте на приладі сторінку мультиметра.', noserial:'Відкрийте цю сторінку в Edge або Chrome (Web Serial).',
         hello:'Під\'єднайте прилад USB-кабелем і натисніть «Підключити».', notdevice:'Цей порт відповідає не як 2D15P.',
         lost:'Прилад від\'єднано.', saved:'Збережено рядків: ',
-        footer:'Програма лише слухає прилад; надсилає тільки *IDN?. Потрібен модуль dmm-stream на приладі та Edge або Chrome.' },
+        backup:'Бекап налаштувань', backingup:'Бекап блоку налаштувань: ', backupdone:'Налаштування збережено: ',
+        backupfail:'Бекап не вдався: ',
+        footer:'Програма слухає прилад; надсилає тільки *IDN? і для бекапу — CFG?NN (лише читання). Потрібні модулі dmm-stream і cfg-dump на приладі та Edge або Chrome.' },
 };
 let lang = 'en';
 try { lang = localStorage.getItem('dmm-lang') || ''; } catch (e) { lang = ''; }
@@ -180,6 +185,7 @@ function eng(v, base) {
 
 // ---------- state ----------
 let port = null, reader = null, recorder = null, recFilter = null, recStart = 0, last = null, lastAt = 0, ident = '';
+let backupBuf = null;                                           // text received during a backup (not readings)
 let curFn = null, curBase = null, scaleMax = 1, win = 60;
 const stats = new Stats();
 let hist = [];
@@ -267,7 +273,8 @@ function frame() {
       const s = Math.floor((Date.now() - recStart) / 1000);
       $('timer').textContent = [s / 3600, (s % 3600) / 60, s % 60].map(x => String(Math.floor(x)).padStart(2, '0')).join(':');
     }
-    if (port && Date.now() - lastAt > 2500 && hintKey !== 'waiting' && hintKey !== 'notdevice') setHint('waiting');
+    if (port && backupBuf === null && Date.now() - lastAt > 2500 && hintKey !== 'waiting' && hintKey !== 'notdevice' &&
+        !/^backup/.test(hintKey)) setHint('waiting');
   } finally {
     requestAnimationFrame(frame);                               // one drawing error must not stop the loop
   }
@@ -285,7 +292,7 @@ async function connect() {
     await p.setSignals({ dataTerminalReady: true });            // the device streams while DTR is set
   } catch (e) { setStatus('disconnected'); setHint('', String(e.message || e)); return; }
   port = p; ident = ''; lastAt = Date.now();
-  $('connect').textContent = t('disconnect'); $('record').disabled = false;
+  $('connect').textContent = t('disconnect'); $('record').disabled = false; $('backup').disabled = false;
   const w = port.writable.getWriter();
   await w.write(new TextEncoder().encode('*IDN?'));             // exact bytes, no CR/LF: one transfer = one command
   w.releaseLock();
@@ -306,6 +313,7 @@ async function readLoop(p) {
             ident += text;
             if (ident.includes('2D15P')) { setStatus('connected', true); if (hintKey === 'notdevice') setHint('waiting'); }
           }
+          if (backupBuf !== null) { backupBuf += text; continue; }
           for (const line of split.push(text)) {
             const r = parseLine(line.slice(line.indexOf('DMM,')));
             if (r) onReading(r);
@@ -324,7 +332,7 @@ async function lost() {
   try { await p.close(); } catch (e) { /* already gone */ }
   reader = null;
   setStatus('disconnected'); setHint('lost', rows !== null ? ' ' + t('saved') + rows : '');
-  $('connect').textContent = t('connect'); $('record').disabled = true;
+  $('connect').textContent = t('connect'); $('record').disabled = true; $('backup').disabled = true;
 }
 async function disconnect() {
   const p = port; port = null;
@@ -333,7 +341,7 @@ async function disconnect() {
   try { await p.setSignals({ dataTerminalReady: false }); } catch (e) { /* ignore */ }
   try { await p.close(); } catch (e) { /* ignore */ }
   setStatus('disconnected'); setHint('hello');
-  $('connect').textContent = t('connect'); $('record').disabled = true;
+  $('connect').textContent = t('connect'); $('record').disabled = true; $('backup').disabled = true;
 }
 $('connect').addEventListener('click', () => (port ? disconnect() : connect()));
 if ('serial' in navigator) navigator.serial.addEventListener('disconnect', e => { if (port && e.target === port) lost(); });
@@ -369,6 +377,57 @@ async function stopRecording() {
   try { await r.close(); } catch (e) { /* file handle gone */ }
 }
 $('record').addEventListener('click', () => (recorder ? stopRecording() : startRecording()));
+
+// ---------- settings backup (module cfg-dump; read-only) ----------
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+async function ask(cmd) {
+  backupBuf = '';
+  const w = port.writable.getWriter();
+  await w.write(new TextEncoder().encode(cmd));                 // one transfer = one command, no CR/LF
+  w.releaseLock();
+  const t0 = Date.now();
+  while (Date.now() - t0 < 800) {
+    await sleep(15);
+    if (/CFG,[0-9A-F]{2},[0-9A-F]{32},[0-9A-F]{2}/.test(backupBuf) || /^ERR/.test(backupBuf)) break;
+    if (cmd === '*IDN?' && /V\d/.test(backupBuf) && Date.now() - t0 > 150) break;
+  }
+  return backupBuf;
+}
+async function saveBlock(block, name) {
+  if (window.showSaveFilePicker) {
+    const h = await showSaveFilePicker({ suggestedName: name, types: [{ description: 'Binary', accept: { 'application/octet-stream': ['.bin'] } }] });
+    const w = await h.createWritable(); await w.write(block); await w.close();
+  } else {
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(new Blob([block])); a.download = name; a.click();
+    setTimeout(() => URL.revokeObjectURL(a.href), 5000);
+  }
+}
+async function backup() {
+  if (!port || backupBuf !== null) return;
+  $('backup').disabled = true;
+  backupBuf = '';
+  try {
+    await port.setSignals({ dataTerminalReady: false });       // dmm-stream sends readings only while DTR is set
+    await sleep(300);
+    const block = await dumpConfig(ask, f => setHint('backingup', Math.round(f * 100) + ' %'));
+    const d = new Date(), p2 = v => String(v).padStart(2, '0');
+    const name = `2D15P-config-${d.getFullYear()}${p2(d.getMonth() + 1)}${p2(d.getDate())}-${p2(d.getHours())}${p2(d.getMinutes())}${p2(d.getSeconds())}.bin`;
+    await saveBlock(block, name);
+    let sha = '';
+    try {
+      sha = Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256', block)), b => b.toString(16).padStart(2, '0')).join('');
+    } catch (e) { /* no subtle crypto here */ }
+    setHint('backupdone', `${name}, CRC32 ${crc32(block).toString(16).toUpperCase().padStart(8, '0')}${sha ? ', SHA-256 ' + sha : ''}`);
+  } catch (e) {
+    setHint('backupfail', String(e.message || e));
+  } finally {
+    backupBuf = null;
+    try { if (port) await port.setSignals({ dataTerminalReady: true }); } catch (e) { /* port gone */ }
+    if (port) $('backup').disabled = false;
+  }
+}
+$('backup').addEventListener('click', backup);
 
 // ---------- start ----------
 markWin(); drawTicks(gaugeScale(0), ''); applyLang();

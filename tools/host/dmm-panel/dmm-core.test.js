@@ -120,3 +120,60 @@ test('change filter: writes changes, and at least one row per second', () => {
   assert.equal(f.accept(1050, r('DMM,ACV,1.001,mV,1')), true);    // keep-alive after 1 s
   assert.equal(f.accept(1060, r('DMM,ACV,1.001,mV,1')), false);
 });
+
+// ---------- config backup (module cfg-dump: 'CFG?NN' -> 'CFG,NN,<32 hex>,<sum8>', read-only) ----------
+const BLOCK = Uint8Array.from({ length: 4096 }, (_, i) => (i === 0 ? 0x55 : (i * 13 + 5) & 0xff));
+const hex2 = v => v.toString(16).toUpperCase().padStart(2, '0');
+function reply(n, block = BLOCK) {
+  const chunk = block.slice(16 * n, 16 * n + 16);
+  const sum = chunk.reduce((a, b) => (a + b) & 0xff, 0);
+  return `CFG,${hex2(n)},${Array.from(chunk, hex2).join('')},${hex2(sum)}`;
+}
+const fakeDevice = (opts = {}) => {
+  const asked = [];
+  let calls = 0;
+  const ask = async cmd => {
+    asked.push(cmd);
+    calls += 1;
+    if (cmd === '*IDN?') return opts.idn || 'FNIRSI 2D15P, NULL, V2.7.0.7';
+    const n = parseInt(cmd.slice(4), 16);
+    if (opts.flaky && calls % 7 === 0) return 'garbage';
+    if (opts.differentSecondPass && calls >= 258) return reply(n, BLOCK.map((b, i) => (i === 5 ? b ^ 1 : b)));
+    return 'DMM,DCV,1.0,V,0\r\n' + reply(n) + 'DMM,DC';
+  };
+  return { ask, asked };
+};
+
+test('cfg command and reply parsing', () => {
+  const { cfgCommand, parseCfgReply } = require('./dmm-core.js');
+  assert.equal(cfgCommand(0x0a), 'CFG?0A');
+  assert.deepEqual(Array.from(parseCfgReply(reply(3), 3)), Array.from(BLOCK.slice(48, 64)));
+  assert.equal(parseCfgReply(reply(3), 4), null);                         // other chunk
+  assert.equal(parseCfgReply(reply(3).replace(/,..$/, ',00'), 3), null);  // bad sum
+  assert.equal(parseCfgReply('ERR', 3), null);
+});
+
+test('crc32', () => {
+  const { crc32 } = require('./dmm-core.js');
+  assert.equal(crc32(new TextEncoder().encode('123456789')), 0xcbf43926);
+});
+
+test('dumpConfig reads the block twice, only *IDN? and CFG?NN', async () => {
+  const { dumpConfig } = require('./dmm-core.js');
+  const dev = fakeDevice();
+  const block = await dumpConfig(dev.ask);
+  assert.deepEqual(Array.from(block), Array.from(BLOCK));
+  assert.ok(dev.asked.every(c => c === '*IDN?' || /^CFG\?[0-9A-F]{2}$/.test(c)));
+  assert.equal(dev.asked.filter(c => c.startsWith('CFG')).length, 512);
+});
+
+test('dumpConfig retries a garbled chunk', async () => {
+  const { dumpConfig } = require('./dmm-core.js');
+  assert.deepEqual(Array.from(await dumpConfig(fakeDevice({ flaky: true }).ask)), Array.from(BLOCK));
+});
+
+test('dumpConfig refuses another device and differing passes', async () => {
+  const { dumpConfig } = require('./dmm-core.js');
+  await assert.rejects(dumpConfig(fakeDevice({ idn: 'OTHER' }).ask), /2D15P/);
+  await assert.rejects(dumpConfig(fakeDevice({ differentSecondPass: true }).ask), /differ/);
+});
