@@ -79,12 +79,12 @@
       <svg class="gauge" viewBox="0 0 300 175" aria-hidden="true">
         <defs>
           <linearGradient id="g" x1="0" x2="1"><stop offset="0" stop-color="#5fd0ff"/><stop offset="1" stop-color="#c98bff"/></linearGradient>
-          <filter id="glow"><feGaussianBlur stdDeviation="2.5" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter>
+          <filter id="glow" filterUnits="userSpaceOnUse" x="0" y="0" width="300" height="175"><feGaussianBlur stdDeviation="2.5" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter>
         </defs>
-        <path d="M47 100 A128 128 0 0 1 253 100" fill="none" stroke="url(#g)" stroke-width="4" opacity=".55"/>
+        <path d="M39.15 96 A128 128 0 0 1 260.85 96" fill="none" stroke="url(#g)" stroke-width="4" opacity=".55"/>
         <g id="ticks"></g>
         <text x="150" y="124" text-anchor="middle" font-size="14" fill="#a9b0d6" font-weight="600" id="gunit"></text>
-        <line class="needle" id="needle" x1="150" y1="160" x2="150" y2="30" stroke="#ff7ad9" stroke-width="3" stroke-linecap="round" filter="url(#glow)" style="transform:rotate(-60deg)"/>
+        <line class="needle" id="needle" x1="150" y1="160" x2="150" y2="38" stroke="#ff7ad9" stroke-width="3" stroke-linecap="round" filter="url(#glow)" style="transform:rotate(-60deg)"/>
         <circle cx="150" cy="160" r="9" fill="#1b1e36" stroke="url(#g)" stroke-width="3"/>
       </svg>
     </div>
@@ -190,7 +190,7 @@ function drawTicks(scale, unit) {
     l.setAttribute('stroke', '#c4c9ea'); l.setAttribute('stroke-width', i % 5 ? 1 : 2); g.appendChild(l);
     if (i % 5 === 0) {
       const tx = document.createElementNS('http://www.w3.org/2000/svg', 'text');
-      tx.setAttribute('x', 150 + 98 * Math.sin(a)); tx.setAttribute('y', 164 - 98 * Math.cos(a));
+      tx.setAttribute('x', 150 + 143 * Math.sin(a)); tx.setAttribute('y', 164 - 143 * Math.cos(a));
       tx.setAttribute('text-anchor', 'middle'); tx.setAttribute('font-size', '11'); tx.setAttribute('fill', '#c4c9ea');
       tx.textContent = +scale.ticks[i / 5].toPrecision(3); g.appendChild(tx);
     }
