@@ -148,7 +148,7 @@ def test_vdiv_labels(image, ch):
         nib = vd << (4 * ch)
         e = emu(image, vdiv=nib)
         assert cstr(e, e.call(v, r0=vd, regs={'r1': VDIV_LABELS}).r0) == STOCK_VDIV[vd]          # mode 0, X1
-        e = emu(image, vdiv=nib)
+        e = emu(image, vdiv=nib, probe=1 << (2 * ch))                                           # mode 0, X10
         assert cstr(e, e.call(v, r0=3 + vd, regs={'r1': VDIV_LABELS}).r0) == (STOCK_VDIV + ['20V', '50V', '100V'])[3 + vd]
         for mode in (1, 2, 3, 4):
             modes = (mode, 0) if ch == 0 else (0, mode)
@@ -171,3 +171,16 @@ def test_no_saved_field_is_written(image, stock):
     e.call(bl_target(image, EXPONENT_SITES['Y1']), r0=2)
     e.call(bl_target(image, PLATE['vdiv2']), r0=6, regs={'r1': VDIV_LABELS})
     assert saved_writes(e, saved) == []
+
+
+def test_ch2_stock_labels_ignore_high_bits(image):
+    # module dmm-remember keeps the DMM function in bits 4-6 of S+0x106; the stock CH2 plate code does
+    # not mask them (and #0xFC; lsrs #2), so the CH2 veneers must, also in mode 0
+    byte = 0x50 | (1 << 2) | 2                                   # function 5, CH2 X10, CH1 X100
+    for vd in (0, 7, 10):
+        e = emu(image, probe=byte, vdiv=vd << 4)
+        assert cstr(e, e.call(bl_target(image, PLATE['probe2']), r0=byte & 0xFC, regs={'r1': 0xA240}).r0) == 'X10'
+        e = emu(image, probe=byte, vdiv=vd << 4)
+        stock_index = (byte >> 2) * 3 + vd                       # what the stock code passes
+        got = cstr(e, e.call(bl_target(image, PLATE['vdiv2']), r0=stock_index, regs={'r1': VDIV_LABELS}).r0)
+        assert got == (STOCK_VDIV + ['20V', '50V', '100V'])[3 + vd]

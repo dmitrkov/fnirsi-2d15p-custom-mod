@@ -1,0 +1,30 @@
+{
+  "name": "dmm-remember",
+  "description": "Wish 4 (owner's exception 2026-12-02): the multimeter function survives power-off. The function index 0..7 is kept in bits 4-6 of the stock probe byte S+0x106, which the stock save routine writes to the config block at power-off and the settings init loads at boot; no new flash write, the probe bits 0-3 and bit 7 are never changed. Select: the stock store 'strb r0,[r4,#0x460]' at 0x4741A (touch and the large knob both go through 0x47412) also stores the bits. Boot: 'strb r4,[fp,#0x460]' at 0x37A2E takes the function from the bits and sends the DMM chip command 0x500 + 0x5565F[f] to the DMM queue [0x20003254] like 0x47412. Needs probe-ext (its CH2 plate veneers mask the bits; the stock CH2 code does not). Before going back to stock firmware: select Auto and power off (or Factory Reset).",
+  "patches": [
+    {
+      "note": "select @0x4741A: strb r0,[r4,#0x460] -> bl remember_select",
+      "addr": "0x4741A",
+      "find": "84 f8 60 04",
+      "asm": "bl #0x66f40"
+    },
+    {
+      "note": "boot @0x37A2E: strb r4,[fp,#0x460] -> bl remember_boot",
+      "addr": "0x37A2E",
+      "find": "8b f8 60 44",
+      "asm": "bl #0x66f80"
+    },
+    {
+      "note": "remember_select @0x66F40: the stock store, then bits 4-6 of S+0x106 = function (r0, r1, r2, r3 preserved: live in 0x47412)",
+      "addr": "0x66F40",
+      "cave": true,
+      "asm": "strb.w r0, [r4, #0x460]; push {r3}; ldrb.w ip, [r4, #0x106]; and ip, ip, #0x8f; and r3, r0, #7; orr.w ip, ip, r3, lsl #4; strb.w ip, [r4, #0x106]; pop {r3}; bx lr"
+    },
+    {
+      "note": "remember_boot @0x66F80: r4 = stock boot function, fp = S; restore the saved function and tell the DMM chip",
+      "addr": "0x66F80",
+      "cave": true,
+      "asm": "ldrb.w r0, [fp, #0x106]; ubfx r0, r0, #4, #3; cmp r0, #0; bne saved; strb.w r4, [fp, #0x460]; bx lr; saved: strb.w r0, [fp, #0x460]; push {r0, r1, r2, r3, r4, lr}; sub sp, #8; movw r1, #0x565f; movt r1, #5; ldrb r1, [r1, r0]; add.w r1, r1, #0x500; strh.w r1, [sp, #4]; movw r0, #0x3254; movt r0, #0x2000; ldr r0, [r0]; cmp r0, #0; beq done; add r1, sp, #4; movs r2, #0; bl #0x50dc4; done: add sp, #8; pop {r0, r1, r2, r3, r4, pc}"
+    }
+  ]
+}
