@@ -1,0 +1,24 @@
+{
+  "name": "dmm-diode",
+  "description": "Extra (idea of the UA mod 1.3): in diode mode the meter beeps while the reading is below 0.05 V (shorted probes), with the stock continuity sound (duty 0xC8, volume ignored, as continuity); silent on OL, during HOLD and off the multimeter page. Runs after every DMM packet: the parser's 'bl 0x142C8' at 0x43E88 goes through a cave that calls 0x142C8 first. The overload token '.OL' becomes 'OL' (also in the dmm-stream line). Writes only the buzzer registers 0x40046890.. and the stock beep counter 0x2000341C, like the continuity IRQ.",
+  "patches": [
+    {
+      "note": "diode hook @0x43E88: bl 0x142C8 -> bl diode_beep",
+      "addr": "0x43E88",
+      "find": "d0 f7 1e fa",
+      "asm": "bl #0x66c40"
+    },
+    {
+      "note": "diode_beep @0x66C40: finish the packet (0x142C8), then beep like continuity while diode reading < 0.05 V (50 mV)",
+      "addr": "0x66C40",
+      "cave": true,
+      "asm": "push {r4, lr}; bl #0x142c8; movw r4, #0x198; movt r4, #0x2000; ldrb.w r0, [r4, #0xe33]; cmp r0, #1; bne done; ldrb.w r0, [r4, #0x460]; cmp r0, #4; bne done; ldrb.w r0, [r4, #0x469]; cmp r0, #0; bne done; ldrb.w r0, [r4, #0x470]; cmp r0, #0; bne done; addw r1, r4, #0x464; vldr s0, [r1]; vcmp.f32 s0, #0; vmrs APSR_nzcv, fpscr; blt done; movw r2, #0; movt r2, #0x4248; ldrb.w r0, [r4, #0x46c]; cmp r0, #1; bne thr; movw r2, #0xcccd; movt r2, #0x3d4c; thr: vmov s1, r2; vcmp.f32 s0, s1; vmrs APSR_nzcv, fpscr; bge done; movw r0, #0x6890; movt r0, #0x4004; movs r1, #0xc8; str r1, [r0, #0x10]; ldr r1, [r0, #0xc]; bic r1, r1, #2; str r1, [r0, #0xc]; movs r1, #2; str r1, [r0, #4]; ldr r1, [r0]; bic r1, r1, #2; str r1, [r0]; movs r1, #0; str r1, [r0, #8]; movw r0, #0x341c; movt r0, #0x2000; strb r1, [r0]; done: pop {r4, pc}"
+    },
+    {
+      "note": "overload token 2 of table 0x5A3C4: '.OL' -> 'OL' (only user: the token table)",
+      "addr": "0x7B253",
+      "find": "2e 4f 4c 00",
+      "replace": "4f 4c 00 00"
+    }
+  ]
+}

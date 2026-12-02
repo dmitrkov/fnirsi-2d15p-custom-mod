@@ -225,3 +225,17 @@ Addresses are MCU addresses (file offset + 0x11000). Stock V2.7.0.7, CRC32 B43E8
   Rules: 60 s (0xEA60) after the window start shown = real; then shown never rises and drops by 1
   when the real value is lower and 15000 ms passed (3000 ms if 5 or more behind). Red (0xF800) < 20 %.
 - UA keeps its state in RAM above the initial main stack top 0x2000FB30 (0x2000FFE4..0x2000FFF3).
+
+## 2026-12-02 — continuity beep, diode reading, '.OL' (for module dmm-diode)
+
+- Buzzer: block 0x40046890. Start = duty -> +0x10, clear bit 1 of +0xC, +4 = 2, clear bit 1 of +0,
+  +8 = 0 (running); +8 = 1 stops. The display/key task (0x451E2) counts byte 0x2000341C while
+  running and stops at 0x15 (21 loop passes). Key beeps use volume S+0xE2A as duty; continuity uses
+  0xC8 and ignores volume.
+- Continuity beep: IRQ38 0x1A3F0 (shared with touch), GPIO 0x40041800 bit 9 (DMM chip comparator,
+  inferred), pages 1-2, S+0x460 in {0,3} -> start + counter 0. Not gated by HOLD/OL.
+- Diode reading: S+0x464 float, S+0x46C = prefix (0 mV, 1 V, from packet byte 7 bit 0 at 0x43DB4);
+  overload = token S+0x469 = 2 with the reading forced to 20.0 (0x43B5E). The packet task returns
+  early while HOLD is on (0x43A1C). Single exit of the per-packet path: 0x43E88 'bl 0x142C8'.
+- '.OL': only at 0x7B253, only reached through token table 0x5A3C4 slot 2 (users 0x269FA big
+  reading, 0x286A8 small widget). Drawn alignment of 'OL' to check on the device.
