@@ -1,0 +1,82 @@
+// FNIRSI 2D15P multimeter panel: logic without the page (no DOM).
+// A classic script so the page works when opened straight from disk (file://):
+// in the browser it defines the global DmmCore, in node it is a CommonJS module.
+//
+// Device line (module dmm-stream): DMM,<fn>,<value|token>,<unit>,<hold 0/1>
+(function (root) {
+  'use strict';
+
+  const FN_NAMES = {
+    DCV: { en: 'DC Voltage', uk: 'Напруга DC' },
+    ACV: { en: 'AC Voltage', uk: 'Напруга AC' },
+    RES: { en: 'Resistance', uk: 'Опір' },
+    CONT: { en: 'Continuity', uk: 'Прозвонка' },
+    DIODE: { en: 'Diode', uk: 'Діод' },
+    IND: { en: 'Inductance', uk: 'Індуктивність' },
+    CAP: { en: 'Capacitance', uk: 'Ємність' },
+    DCMA: { en: 'DC Current', uk: 'Струм DC' },
+    ACMA: { en: 'AC Current', uk: 'Струм AC' },
+    DCA: { en: 'DC Current', uk: 'Струм DC' },
+    ACA: { en: 'AC Current', uk: 'Струм AC' },
+    TEMP: { en: 'Temperature', uk: 'Температура' },
+    FREQ: { en: 'Frequency', uk: 'Частота' },
+    NCV: { en: 'NCV', uk: 'NCV' },
+    LIVE: { en: 'Live wire', uk: 'Фаза' },
+    AUTO: { en: 'Auto', uk: 'Авто' },
+    TEST: { en: 'Self-test', uk: 'Самоперевірка' },
+  };
+
+  const LINE = /^DMM,([A-Z]+),([^,]*),([^,]*),([01])$/;
+  const NUMBER = /^-?\d+(\.\d+)?$/;
+
+  function parseLine(line) {
+    const m = LINE.exec(line);
+    if (!m || !(m[1] in FN_NAMES)) return null;
+    const raw = m[2];
+    const isNumber = NUMBER.test(raw);
+    const text = raw === '.OL' ? 'OL' : raw;
+    return { fn: m[1], value: isNumber ? Number(raw) : null, text, unit: m[3], hold: m[4] === '1' };
+  }
+
+  class LineSplitter {
+    constructor() { this.buf = ''; }
+    push(chunk) {
+      this.buf += chunk;
+      const parts = this.buf.split('\n');
+      this.buf = parts.pop();
+      return parts.map(p => p.replace(/\r$/, '')).filter(p => p.length);
+    }
+  }
+
+  // smallest 1-2-5 step >= |value|, at least 1
+  function niceMax(v) {
+    for (let decade = 1; ; decade *= 10) {
+      for (const m of [1, 2, 5]) if (m * decade >= v) return m * decade;
+    }
+  }
+
+  function gaugeScale(value, prevMax = 1) {
+    const max = value === null ? prevMax : niceMax(Math.abs(value));
+    const min = value !== null && value < 0 ? -max : 0;
+    const ticks = [0, 1, 2, 3, 4].map(i => min + (max - min) * i / 4);
+    return { min, max, ticks };
+  }
+
+  class Stats {
+    constructor() { this.reset(); }
+    reset() { this.min = null; this.max = null; this.avg = null; this.n = 0; this.sum = 0; }
+    add(v) {
+      if (v === null) return;
+      this.min = this.min === null ? v : Math.min(this.min, v);
+      this.max = this.max === null ? v : Math.max(this.max, v);
+      this.n += 1; this.sum += v; this.avg = this.sum / this.n;
+    }
+  }
+
+  const csvHeader = () => 'time,function,value,unit,hold';
+  const csvRow = (isoTime, r) => [isoTime, r.fn, r.text, r.unit, r.hold ? 1 : 0].join(',');
+
+  const api = { FN_NAMES, parseLine, LineSplitter, gaugeScale, Stats, csvHeader, csvRow };
+  if (typeof module === 'object' && module.exports) module.exports = api;
+  else root.DmmCore = api;
+})(this);
