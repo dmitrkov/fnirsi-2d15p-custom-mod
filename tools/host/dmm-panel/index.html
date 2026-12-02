@@ -415,14 +415,16 @@ async function backup() {
   }
   $('backup').disabled = true;
   backupBuf = '';
-  let ok = false;
+  let ok = false, stage = 'DTR';
   try {
     await port.setSignals({ dataTerminalReady: false });       // dmm-stream sends readings only while DTR is set
     await sleep(300);
+    stage = '*IDN? / CFG?NN';
     const block = await dumpConfig(ask, f => {
       const pct = Math.round(f * 100) + ' %';
       backupButton(t('backup') + ' ' + pct); setHint('backingup', pct);
     });
+    stage = 'file';
     if (handle) { const w = await handle.createWritable(); await w.write(block); await w.close(); } else download(block, name);
     let sha = '';
     try {
@@ -432,7 +434,7 @@ async function backup() {
     ok = true;
   } catch (e) {
     console.error(e);
-    setHint('backupfail', String(e.message || e));
+    setHint('backupfail', stage + ': ' + (e && e.message ? e.message : String(e)));
   } finally {
     backupBuf = null;
     try { if (port) await port.setSignals({ dataTerminalReady: true }); } catch (e) { /* port gone */ }
