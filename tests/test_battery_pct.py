@@ -213,3 +213,15 @@ def test_no_saved_field_is_written(image, stock):
     for tick, charging in ((0, False), (61_000, False), (62_000, True)):
         b.draw(3850, tick=tick, charging=charging)
     assert saved_writes(b.emu, saved) == []
+
+
+def test_stock_calls_get_an_8_byte_aligned_stack(image):
+    # AAPCS: SP is 8-byte aligned at every public call (unicorn does not enforce it)
+    from unicorn import UC_HOOK_CODE
+    b = Battery(image)
+    sps = []
+    for f in (FILL, TEXT):
+        b.emu.uc.hook_add(UC_HOOK_CODE, lambda uc, a, s, _: sps.append(b.emu.reg('sp')), begin=f, end=f)
+    entry = b.emu.reg('sp')
+    b.draw(3835)
+    assert sps and entry % 8 == 0 and all(sp % 8 == 0 for sp in sps)

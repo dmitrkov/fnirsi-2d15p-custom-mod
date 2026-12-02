@@ -113,7 +113,7 @@
 <script src="dmm-core.js"></script>
 <script>
 'use strict';
-const { FN_NAMES, parseLine, LineSplitter, gaugeScale, Stats, Recorder } = DmmCore;
+const { FN_NAMES, parseLine, LineSplitter, gaugeScale, Stats, Recorder, range } = DmmCore;
 
 // ---------- language ----------
 const I18N = {
@@ -243,7 +243,7 @@ function drawChart() {
   g.strokeStyle = 'rgba(255,255,255,.07)'; g.lineWidth = 1;
   for (let i = 1; i < 4; i++) { g.beginPath(); g.moveTo(0, h * i / 4); g.lineTo(w, h * i / 4); g.stroke(); }
   if (pts.length < 2) return;
-  let lo = Math.min(...pts.map(p => p.v)), hi = Math.max(...pts.map(p => p.v));
+  let [lo, hi] = range(pts);
   if (hi - lo < 1e-12) { lo -= 1; hi += 1; }
   const pad = (hi - lo) * 0.1; lo -= pad; hi += pad;
   const span = Math.max(1, now - from);
@@ -257,13 +257,16 @@ function drawChart() {
   g.fillText(eng(hi - pad, curBase), 6, 14); g.fillText(eng(lo + pad, curBase), 6, h - 6);
 }
 function frame() {
-  drawChart();
-  if (recorder) {
-    const s = Math.floor((Date.now() - recStart) / 1000);
-    $('timer').textContent = [s / 3600, (s % 3600) / 60, s % 60].map(x => String(Math.floor(x)).padStart(2, '0')).join(':');
+  try {
+    drawChart();
+    if (recorder) {
+      const s = Math.floor((Date.now() - recStart) / 1000);
+      $('timer').textContent = [s / 3600, (s % 3600) / 60, s % 60].map(x => String(Math.floor(x)).padStart(2, '0')).join(':');
+    }
+    if (port && Date.now() - lastAt > 2500 && hintKey !== 'waiting' && hintKey !== 'notdevice') setHint('waiting');
+  } finally {
+    requestAnimationFrame(frame);                               // one drawing error must not stop the loop
   }
-  if (port && Date.now() - lastAt > 2500 && hintKey !== 'waiting' && hintKey !== 'notdevice') setHint('waiting');
-  requestAnimationFrame(frame);
 }
 
 // ---------- serial ----------
@@ -310,10 +313,12 @@ async function readLoop(p) {
   if (port === p) await lost();
 }
 async function lost() {
+  if (!port) return;                                            // the read loop and the 'disconnect' event both come here
+  const p = port; port = null;
   const rows = recorder ? recorder.rows : null;
   await stopRecording();
-  try { await port.close(); } catch (e) { /* already gone */ }
-  port = null; reader = null;
+  try { await p.close(); } catch (e) { /* already gone */ }
+  reader = null;
   setStatus('disconnected'); setHint('lost', rows !== null ? ' ' + t('saved') + rows : '');
   $('connect').textContent = t('connect'); $('record').disabled = true;
 }
