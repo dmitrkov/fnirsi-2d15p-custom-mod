@@ -177,3 +177,17 @@ test('dumpConfig refuses another device and differing passes', async () => {
   await assert.rejects(dumpConfig(fakeDevice({ idn: 'OTHER' }).ask), /2D15P/);
   await assert.rejects(dumpConfig(fakeDevice({ differentSecondPass: true }).ask), /differ/);
 });
+
+test('dumpConfig retries a command split at the device ring-buffer wrap (ERRERR)', async () => {
+  const { dumpConfig } = require('./dmm-core.js');
+  let calls = 0;
+  const inner = fakeDevice().ask;
+  const ask = async cmd => { calls += 1; return calls === 42 ? 'ERRERR' : inner(cmd); };   // device 2026-12-02: CFG?28
+  assert.deepEqual(Array.from(await dumpConfig(ask)), Array.from(BLOCK));
+});
+
+test('dumpConfig gives up when every try answers ERR (no cfg-dump module)', async () => {
+  const { dumpConfig } = require('./dmm-core.js');
+  const ask = async cmd => (cmd === '*IDN?' ? 'FNIRSI 2D15P, NULL, V2.7.0.7' : 'ERR');
+  await assert.rejects(dumpConfig(ask), /ERR/);
+});
