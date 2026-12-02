@@ -250,6 +250,27 @@ for k, (slot, fn) in enumerate(STOCK_PROBE_HANDLERS.items()):
     hooks.append({'note': f'handler slot 0x{slot:X}: 0x{fn | 1:X} -> stock_probe_{k}', 'addr': f'0x{slot:X}',
                   'find': hx(struct.pack('<I', fn | 1)), 'replace': hx(struct.pack('<I', (0x67830 + 0x10 * k) | 1))})
 
+# channel plates: the probe label field is widened symmetrically (text is centred, flag 1) and clamp labels
+# use the 12 px font, so '100mV/A' (42 px) fits; stock X1/X10/X100 keep their centre (device 2026-12-02)
+FONT12 = 0x20001044
+for ch, (strd_at, x_at, w_at, addr) in enumerate(((0x2C2F6, 0x2C2FA, 0x2C300, 0x67940),
+                                                   (0x2C4BA, 0x2C4BE, 0x2C4C4, 0x67980))):
+    assert hx(stock_bytes(strd_at, 4)) == 'cd e9 00 08'          # strd r0, r8, [sp]
+    assert hx(stock_bytes(x_at, 4)) == '4f f4 dd 70' and hx(stock_bytes(w_at, 2)) == '1e 22'
+    CODE[addr] = (f'probe_label_font{ch + 1}', f'CH{ch + 1} probe label args: [sp] = text, [sp+4] = 12 px font in '
+                  'clamp modes, else the stock font r8',
+                  f'str r0, [sp]; movw ip, {lo(MODE + ch)}; movt ip, {hi(MODE + ch)}; ldrb.w ip, [ip]; '
+                  f'cmp.w ip, #2; blo stock; movw ip, {lo(FONT12)}; movt ip, {hi(FONT12)}; str.w ip, [sp, #4]; '
+                  f'bx lr; stock: str.w r8, [sp, #4]; bx lr')
+    hooks += [
+        {'note': f'CH{ch + 1} plate @0x{strd_at:X}: strd r0,r8,[sp] -> bl probe_label_font{ch + 1}',
+         'addr': f'0x{strd_at:X}', 'find': 'cd e9 00 08', 'asm': f'bl #0x{addr:x}'},
+        {'note': f'CH{ch + 1} plate probe label x 0x1BA -> 0x1B2', 'addr': f'0x{x_at:X}', 'find': '4f f4 dd 70',
+         'asm': 'mov.w r0, #0x1b2'},
+        {'note': f'CH{ch + 1} plate probe label w 0x1E -> 0x2E', 'addr': f'0x{w_at:X}', 'find': '1e 22',
+         'replace': '2e 22'},
+    ]
+
 for site in (0x232E2, 0x233BE, 0x2349A):
     assert ins(site).mnemonic == 'ldrb.w' and ins(site).op_str.endswith('#0x106]')
     hooks.append({'note': f'panel highlight @0x{site:X}: ldrb.w r0,[S,#0x106] -> bl probe_highlight',

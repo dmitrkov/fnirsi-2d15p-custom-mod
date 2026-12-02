@@ -141,6 +141,42 @@
       "replace": "51 78 06 00"
     },
     {
+      "note": "CH1 plate @0x2C2F6: strd r0,r8,[sp] -> bl probe_label_font1",
+      "addr": "0x2C2F6",
+      "find": "cd e9 00 08",
+      "asm": "bl #0x67940"
+    },
+    {
+      "note": "CH1 plate probe label x 0x1BA -> 0x1B2",
+      "addr": "0x2C2FA",
+      "find": "4f f4 dd 70",
+      "asm": "mov.w r0, #0x1b2"
+    },
+    {
+      "note": "CH1 plate probe label w 0x1E -> 0x2E",
+      "addr": "0x2C300",
+      "find": "1e 22",
+      "replace": "2e 22"
+    },
+    {
+      "note": "CH2 plate @0x2C4BA: strd r0,r8,[sp] -> bl probe_label_font2",
+      "addr": "0x2C4BA",
+      "find": "cd e9 00 08",
+      "asm": "bl #0x67980"
+    },
+    {
+      "note": "CH2 plate probe label x 0x1BA -> 0x1B2",
+      "addr": "0x2C4BE",
+      "find": "4f f4 dd 70",
+      "asm": "mov.w r0, #0x1b2"
+    },
+    {
+      "note": "CH2 plate probe label w 0x1E -> 0x2E",
+      "addr": "0x2C4C4",
+      "find": "1e 22",
+      "replace": "2e 22"
+    },
+    {
       "note": "panel highlight @0x232E2: ldrb.w r0,[S,#0x106] -> bl probe_highlight",
       "addr": "0x232E2",
       "find": "94 f8 06 01",
@@ -367,6 +403,18 @@
       "addr": "0x67880",
       "cave": true,
       "asm": "movw ip, #0xff19; movt ip, #0x2000; ldrb.w ip, [ip]; cmp.w ip, #0; bne ours; movw r0, #0x29e; movt r0, #0x2000; ldrb r0, [r0]; ubfx r0, r0, #2, #2; add.w r0, r0, r0, lsl #1; movw ip, #0x1c4; movt ip, #0x2000; ldrb.w ip, [ip]; add.w r0, r0, ip, lsr #4; ldr.w r0, [r1, r0, lsl #2]; bx lr; ours: movw r1, #0x1c4; movt r1, #0x2000; ldrb r0, [r1]; lsrs r0, r0, #4; cmp.w ip, #1; bne amp; movw r1, #0x7030; movt r1, #0x6; ldr.w r0, [r1, r0, lsl #2]; bx lr; amp: sub.w ip, ip, #1; add.w ip, ip, ip, lsl #1; add r0, ip; movw r1, #0x7060; movt r1, #0x6; ldr.w r0, [r1, r0, lsl #2]; bx lr"
+    },
+    {
+      "note": "probe_label_font1 @0x67940: CH1 probe label args: [sp] = text, [sp+4] = 12 px font in clamp modes, else the stock font r8",
+      "addr": "0x67940",
+      "cave": true,
+      "asm": "str r0, [sp]; movw ip, #0xff18; movt ip, #0x2000; ldrb.w ip, [ip]; cmp.w ip, #2; blo stock; movw ip, #0x1044; movt ip, #0x2000; str.w ip, [sp, #4]; bx lr; stock: str.w r8, [sp, #4]; bx lr"
+    },
+    {
+      "note": "probe_label_font2 @0x67980: CH2 probe label args: [sp] = text, [sp+4] = 12 px font in clamp modes, else the stock font r8",
+      "addr": "0x67980",
+      "cave": true,
+      "asm": "str r0, [sp]; movw ip, #0xff19; movt ip, #0x2000; ldrb.w ip, [ip]; cmp.w ip, #2; blo stock; movw ip, #0x1044; movt ip, #0x2000; str.w ip, [sp, #4]; bx lr; stock: str.w r8, [sp, #4]; bx lr"
     }
   ]
 }

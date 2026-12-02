@@ -287,3 +287,7 @@ Addresses are MCU addresses (file offset + 0x11000). Stock V2.7.0.7, CRC32 B43E8
   loop pass (~100 lines/s, CSV ~1000 rows per 10 s, mostly repeated values).
 - dmm-panel after fixes: needle moves, big centred reading with the unit below, recording of changes
   only — owner: OK.
+- probe-ext on the device: Vertical panel 'Probe: 1X 10X 100X 20X' + 'Clamp' row; 20X highlights at
+  once; C1 'X20 200V', Vrms/Vp-p 333.33mV -> 6.67V; 10mV/A: '1KA', Vrms/Vp-p 33.33A, trigger level
+  '-66.67A'; 1X returns to 'X1 10V' and mV. Bug: '10mV/A' wrapped onto the V/div line of the plate
+  (field 30 px) -> field widened to 46 px (centred), clamp labels in the 12 px font.
