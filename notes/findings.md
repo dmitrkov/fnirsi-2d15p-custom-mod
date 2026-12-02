@@ -150,3 +150,32 @@ Addresses are MCU addresses (file offset + 0x11000). Stock V2.7.0.7, CRC32 B43E8
   on the scope). Scope check: Vertical press = nothing (event 22, raw 15),
   Horizontal press = timebase 100/50 ms toggle (event 21, raw 11, 0x2CCFC).
   Fixed: step on event 22, Display stays stock, text at (320,248) 150x18.
+- Stage5 image (CRC32 F2304F41) on the device: "Step:" under the rows, not
+  overlapping (Sine and Square); Vertical press cycles the step; Vertical,
+  Horizontal and the large knob clockwise increase frequency, amplitude and
+  duty (**events 29, 27, 26 = clockwise confirmed**); keypad open -> knobs
+  idle; DC/Noise no step; Display stays stock. All OK (knobs, generator).
+- Backup with the full mod (after the device tests): CRC32 02727133. Diff vs
+  the first backup (backup-only image): 3 bytes. 0x003 0x0B -> 0x15 = struct
+  +0x01 timebase (owner pressed Horizontal: 100 ms); 0x010..0x011
+  5E 77 -> 7B 7A, unknown 16-bit field (not a plain CRC16-CCITT over a
+  contiguous range; maybe a counter). All other data bytes identical,
+  calibration-like tables included. Mod did not change saved data beyond
+  normal settings.
+
+## 2026-12-02 — boot splash (owner asked to remove it)
+
+- Video (4 fps): 0-2 s dark; ~2-4.5 s "FNIRSi" logo with an animated
+  sparkle; ~4.5-7.3 s the logo with a changed last letter; ~7.3 s key LEDs
+  on and the DMM page.
+- APP side: main clears the whole screen with a DMA2D register-to-memory
+  fill (0x33CB0..0x33CEA, 480x272, colour) — no logo image blit found; no
+  widget for a logo; no call with a 1000..5000 constant (no ms-style splash
+  delay); vTaskDelay-like 0x4FA88/0x4FABC never called with a constant
+  >= 100 (0x4F9F4 is a fixed 10-tick loop delay). "fnirsi.cn" is not a
+  string (the About logo+URL is a bitmap).
+- Most likely: the logo and its animation come from the recovery
+  bootloader (not in the upgrade image), and the screen keeps its last
+  frame while the APP initialises the hardware. Not proven (the bootloader
+  is not available to us). Removing it would need the bootloader -> out of
+  scope; APP init time has no explicit delay to cut.

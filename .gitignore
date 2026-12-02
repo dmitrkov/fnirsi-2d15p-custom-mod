@@ -10,3 +10,8 @@ firmware/work/
 tools/.venv/
 __pycache__/
 .pytest_cache/
+# owner media (photos/videos of the device)
+*.mp4
+*.jpg
+*.png
+!docs/**/*.png
