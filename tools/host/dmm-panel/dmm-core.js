@@ -146,13 +146,17 @@
     const pass = async k => {
       const block = new Uint8Array(CFG_CHUNKS * CFG_CHUNK);
       for (let n = 0; n < CFG_CHUNKS; n++) {
-        let chunk = null;
+        // the device keeps commands in a 256-byte ring: a command that crosses its wrap arrives in two parts
+        // and gets 'ERRERR' (device 2026-12-02); the next try starts clean, so ERR is retried too
+        let chunk = null, text = '';
         for (let r = 0; r < retries && !chunk; r++) {
-          const text = await ask(cfgCommand(n));
-          if (/^ERR/.test(text)) throw new Error(`${cfgCommand(n)} -> ${JSON.stringify(text.slice(0, 60))} (ERR: unknown command)`);
+          text = await ask(cfgCommand(n));
           chunk = parseCfgReply(text, n);
         }
-        if (!chunk) throw new Error(`${cfgCommand(n)}: no valid reply`);
+        if (!chunk) {
+          const why = /^ERR/.test(text) ? 'ERR: unknown command (no cfg-dump module?)' : 'no valid reply';
+          throw new Error(`${cfgCommand(n)} -> ${JSON.stringify(text.slice(0, 60))}: ${why}`);
+        }
         block.set(chunk, n * CFG_CHUNK);
         onProgress((k * CFG_CHUNKS + n + 1) / (2 * CFG_CHUNKS));
       }
