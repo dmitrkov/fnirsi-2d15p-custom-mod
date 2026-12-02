@@ -1,4 +1,4 @@
-# Передача справ — 2026-12-02 (stage 6 на приладі, усе перевірено; гілка `stage6`)
+# Передача справ — 2026-12-02 (кінець сесії: stage 6 на приладі, у `master` і на GitHub)
 
 Як почати нову сесію: прочитати цей файл, [README.uk.md](README.uk.md) (англійський — [README.md](README.md)), [notes/findings.md](notes/findings.md);
 нотатки giray — [notes/giray/](notes/giray/) (hardware.md, re-plan.md — карта прошивки).
@@ -8,7 +8,10 @@
 - **Stage 6 (2026-12-02) на приладі й перевірений по кроках:** решта функцій за планом
   [docs/superpowers/plans/2026-12-02-remaining-features.md](docs/superpowers/plans/2026-12-02-remaining-features.md)
   (дизайн — `docs/superpowers/specs/`, журнал рішень — `docs/superpowers/plans/2026-12-02-remaining-features-ledger.md`).
-  Гілка `stage6`; 355 тестів pytest + 26 node зелені.
+  Злито в `master` (PR #1). 355 тестів pytest + 26 node зелені.
+- **Публічний репозиторій:** https://github.com/dmitrkov/fnirsi-2d15p-custom-mod (remote `origin`,
+  гілка `master`; README англійською, український — `README.uk.md`). Пушити лише на прохання власника.
+  Публічні також: адреса автора в комітах і бекапи налаштувань у `backup/` (власник знає).
 - **На приладі зараз:** `firmware/work/stage6/2D15P_V2.7.0.7_260826.bin`, CRC32 `06A37136`
   (`mod-stage6.bps` поруч; перезбирається з `firmware/modules/*.json`).
 - Бекапи блоку налаштувань (у git): `backup/`
@@ -26,7 +29,7 @@
 | `power-back` | 1 | коротке живлення = Back; ігнор перші 2000 мс | ✓ |
 | `rel` | 6 | REL giray 1.4.1 (довге Run) | ✓ |
 | `knobs` | 5, 9 | мультиметр: велика ручка — функція (стоп на краях), натискання — AC/DC; генератор: Vertical — частота, натискання Vertical — крок (1k/10k/100k/1M/1/10/100 Гц, «Step:»), Horizontal — амплітуда, велика — заповнення (Square) | ✓ |
-| `cfg-dump` | бекап | `CFG?NN` у COM-порті → 16 Б блоку 0x11000 (лише читання); ПК: `tools/host/cfg_dump.py` | ✓ |
+| `cfg-dump` | бекап | `CFG?NN` у COM-порті → 16 Б блоку 0x11000 (лише читання); ПК: сторінка `dmm-panel` (кнопка Backup settings) або `tools/host/cfg_dump.py` | ✓ |
 | `dmm-stream` | ПК | рядки `DMM,fn,value,unit,hold` у COM-порт на сторінці мультиметра (код giray); ПК: `tools/host/dmm-panel/` | ✓ |
 | `dmm-diode` | + | звук у режимі діода < 0,05 В (як прозвонка); «OL» замість «.OL» | ✓ |
 | `battery-pct` | + | «NN%» замість значка (крива UA 1.6, згладжування; жовте під час заряджання) | ✓ |
@@ -75,13 +78,24 @@ Menu → USB Sharing → ON → файл у `Upgrade file` → «Вилучит�
 рівень запуску в A; 1X скидає), пам'ять функції (Ω після перезапуску), регресія старих модулів.
 Підсвітка кнопок панелі оновлюється одразу. 20X стоїть після 100X — власник прийняв.
 
+Що виправлено під час перевірки (усе з тестами, див. findings):
+- `dmm-panel`: стрілка була невидима (SVG-фільтр на вертикальній лінії) → `filterUnits="userSpaceOnUse"`;
+  великі цифри по центру, одиниця під ними; у CSV лише зміни + рядок раз на секунду; бекап налаштувань:
+  вікно файлу одразу при натисканні, DTR вимкнено на час бекапу, ERR повторюється.
+- Прилад тримає команди в кільці 256 Б: команда на межі кола приходить двома шматками → «ERRERR»;
+  повтор проходить. `cfg_dump.py` зависав на безперервному потоці показань → DTR off + ліміт часу.
+- `probe-ext`: «10mV/A» переносився на плашці → поле 46 px по центру, підписи кліщів шрифтом 12 px.
+- Прилад шле рядок `DMM,...` кожні ~10 мс; мікросхема оновлює показання раз на ~0,5–0,7 с.
+
 ## Далі
 
-- Злиття `stage6` у master (за рішенням власника).
 - **Ідея власника: трансляція показань по WiFi через ESP32** (M5Stack ATOM S3 Lite, ESP32-S3).
   Шлях: ATOM як USB-хост (CDC-ACM, `0416:50A1`) читає ті самі рядки `DMM,...` і роздає по WiFi
   для `dmm-panel`. 2D15P на USB-C живлення не віддає (він пристрій) — потрібен OTG Y-кабель з
-  живленням або 5 В на VBUS від того ж джерела. Ще не обговорено (мета: телефон поруч? віддалено?).
+  живленням або 5 В на VBUS від того ж джерела. ATOM від USB-C стартує (власник перевірив).
+  Ще не обговорено: навіщо (телефон поруч? віддалено? журнал без ПК?) — почати з цього питання.
+- Дрібні відкладені зауваження рецензента (журнал `docs/superpowers/plans/…-ledger.md`, рядки
+  `minor (deferred)`): ліміт буфера `LineSplitter`, тест підсвітки для вкладки CH2.
 
 ## Відкриті питання до власника
 
@@ -99,7 +113,10 @@ $P tools/fw_xref.py $S --build                      # раз на checkout -> fi
 $P tools/fw_xref.py $S --func 0x2CA60 -n 40         # дизасемблювання
 $P tools/build.py $S firmware/work/out/2D15P_V2.7.0.7_260826.bin firmware/modules/*.json
 $P tools/bps_make.py $S firmware/work/out/2D15P_V2.7.0.7_260826.bin firmware/work/out/mod.bps
-$P tools/host/cfg_dump.py --port COM8 --out backup/<name>.bin   # бекап (лише читання)
+$P tools/host/cfg_dump.py --port COM8 --out backup/<name>.bin   # бекап (лише читання; або кнопка в dmm-panel)
+$P tools/gen_probe_ext.py                           # перегенерувати firmware/modules/probe-ext.json
+$P tools/lang_build.py $S en --module firmware/modules/lang-en.json   # перегенерувати lang-en
+node --test tools/host/dmm-panel/dmm-core.test.js   # тести сторінки ПК
 ```
 
 - Файл для приладу має називатися точно `2D15P_V2.7.0.7_260826.bin` і не мати атрибута
@@ -119,6 +136,9 @@ $P tools/host/cfg_dump.py --port COM8 --out backup/<name>.bin   # бекап (л
 - keystone працює в режимі ARMv8 Thumb (`udiv`). Емулятор не виконує старт бібліотеки Keil:
   printf потребує покажчика локалі (0x2000120C -> 0x7C5F8), шрифти — RW-образу (`fw_font.rw_image`).
 - Bash-heredoc з лапками всередині ламається: довгі генератори патчів писати у файл через Write.
+  Кирилицю в Python через stdin не передавати (кодування) — лише через файл; хук блокує не-ASCII у командах.
+- Знімок сторінки без браузера: `msedge --headless=new --user-data-dir=.temp\edge-prof --screenshot=... file:///...`
+  (окремий профіль обов'язковий). Прилад сам копіювати на диск E: (`Upgrade file`) і звіряти SHA-256 — можна.
 
 ## Інші репозиторії в D:\Projects\FIRMWARE (склоновано 2026-11-30, не розбирались)
 
