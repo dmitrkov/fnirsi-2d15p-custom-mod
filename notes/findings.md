@@ -179,3 +179,27 @@ Addresses are MCU addresses (file offset + 0x11000). Stock V2.7.0.7, CRC32 B43E8
   frame while the APP initialises the hardware. Not proven (the bootloader
   is not available to us). Removing it would need the bootloader -> out of
   scope; APP init time has no explicit delay to cut.
+
+## 2026-12-02 — boot splash, deeper (owner: it is animated, find the frames)
+
+- Owner did not decide to keep the splash; the animation has many frames
+  (sparkle runs along the "i", then the last letter changes).
+- Upgrade file: no GIF/JPEG/PNG/BMP/RIFF/gzip signatures, no "logo"/"boot"
+  strings, no LVGL image descriptors. The 0x00/0xFF-heavy region (file
+  0x60000..0x68000) is 1-bpp CJK glyphs, not images. The only RGB565 data
+  are small tables near 0x5567C (icons). About page draws its graphics with
+  inline pixel code. File paths in the APP: only Upgrade/FPGA.bin and the
+  screenshot folders — no splash file is opened.
+- SWM341 peripheral map (swm341-pac 0.2.0 lib.rs): LCD 0x40002000, JPEG
+  0x4000B000, DMA2D 0x4000C000, SFC 0x4004A800, SDRAMC 0x88000000.
+  The APP never touches the JPEG decoder. LCD regs: init in 0x32508
+  (0x3324E) and the LCD IRQ 0x3009C, which only clears the flag and restarts
+  the refresh of the same buffer (no frame switching). DMA2D: init fill
+  (0x33CEA), widget blit 0x3FAD8, FPGA-key message 0x313C4, ISR 0x14148.
+- main 0x3FD24 = clock setup, then 0x32508 (never returns): LCD init, then
+  full-screen fill. So no APP code draws an animation; the APP most likely
+  starts only at ~7 s, after the animation.
+- Conclusion: the frames are outside the upgrade image — in the bootloader
+  (internal flash 0..0x11000) or in the external SPI flash (FAT volume P:/
+  ~13 MB; the rest of the chip may hold hidden resources). Next: list hidden
+  files on the USB Sharing disk; watch the screen in recovery mode.
