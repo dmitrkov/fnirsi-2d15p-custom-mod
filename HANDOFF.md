@@ -9,7 +9,7 @@
 - 176 тестів pytest зелені. Останній коміт перед цим файлом: `1b64736`.
 - **На приладі зараз:** `firmware/work/stage5/2D15P_V2.7.0.7_260826.bin`, CRC32 `F2304F41`
   (`.bps` поруч; не в git, перезбирається командою нижче з `firmware/modules/*.json`).
-- Бекапи блоку налаштувань (не в git): `firmware/work/backup/`
+- Бекапи блоку налаштувань (у git): `backup/`
   - `2D15P-config-20261202-a.bin` / `-b.bin` — до моду (образ лише з дампом), CRC32 `CF8B2431`;
   - `2D15P-config-20261202-after-mod.bin` — після тестів, CRC32 `02727133`; відрізняється 3 байтами
     (розгортка +0x01 і невідоме 16-бітне поле 0x010..0x011), решта однакова.
@@ -82,7 +82,7 @@ $P tools/fw_xref.py $S --build                      # раз на checkout -> fi
 $P tools/fw_xref.py $S --func 0x2CA60 -n 40         # дизасемблювання
 $P tools/build.py $S firmware/work/out/2D15P_V2.7.0.7_260826.bin firmware/modules/*.json
 $P tools/bps_make.py $S firmware/work/out/2D15P_V2.7.0.7_260826.bin firmware/work/out/mod.bps
-$P tools/host/cfg_dump.py --port COM8 --out firmware/work/backup/<name>.bin   # бекап (лише читання)
+$P tools/host/cfg_dump.py --port COM8 --out backup/<name>.bin   # бекап (лише читання)
 ```
 
 - Файл для приладу має називатися точно `2D15P_V2.7.0.7_260826.bin` і не мати атрибута

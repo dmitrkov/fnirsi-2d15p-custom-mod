@@ -15,3 +15,5 @@ __pycache__/
 *.jpg
 *.png
 !docs/**/*.png
+# Device config backups (owner data, no secrets)
+!backup/*.bin
