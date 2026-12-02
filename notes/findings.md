@@ -203,3 +203,12 @@ Addresses are MCU addresses (file offset + 0x11000). Stock V2.7.0.7, CRC32 B43E8
   (internal flash 0..0x11000) or in the external SPI flash (FAT volume P:/
   ~13 MB; the rest of the chip may hold hidden resources). Next: list hidden
   files on the USB Sharing disk; watch the screen in recovery mode.
+- USB Sharing disk (read-only check): "Synwit USB Mass Storage", disk 13 MB
+  (0xD00000), one FAT volume. Files: screenshots (bmp + hidden "Screenshot
+  simple file" bin), empty Upgrade folder, Windows System Volume Information.
+  Raw read of the volume: free space holds only the deleted upgrade file
+  (stock image at volume 0xCCA00) and deleted screenshots; no JPEG/GIF/PNG,
+  no frames. The APP has no constants pointing past 13 MB of the external
+  flash (the 0xCC0123-like hits are x/y pairs).
+- **Owner decision 2026-12-02: keep the splash.** Removing it needs a new
+  write to the bootloader or to the hidden external flash; not worth the risk.
