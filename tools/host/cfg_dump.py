@@ -16,6 +16,7 @@ import datetime
 import hashlib
 import re
 import sys
+import time
 import zlib
 
 CHUNKS, CHUNK = 256, 16
@@ -29,11 +30,12 @@ class DumpError(Exception):
     pass
 
 
-def query(port, cmd: bytes, size: int) -> bytes:
+def query(port, cmd: bytes, size: int, deadline: float = 2.0) -> bytes:
     port.reset_input_buffer()
     port.write(cmd)
     data = b''
-    while len(data) < size:
+    end = time.monotonic() + deadline           # reading lines may never let read() time out
+    while len(data) < size and time.monotonic() < end:
         part = port.read(size - len(data))
         if not part:
             break
@@ -71,6 +73,8 @@ def read_block(port, retries=3) -> bytes:
 
 
 def dump(port) -> bytes:
+    port.dtr = False                            # module dmm-stream sends readings only while DTR is set
+    time.sleep(0.2)
     idn = query(port, b'*IDN?', 64)
     if b'2D15P' not in idn or b'V2.7.0.7' not in idn:
         raise DumpError(f'unexpected device: {idn!r} (need FNIRSI 2D15P V2.7.0.7)')

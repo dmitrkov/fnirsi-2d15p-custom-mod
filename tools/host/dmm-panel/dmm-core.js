@@ -115,6 +115,54 @@
     }
   }
 
+  // ---------- config backup (module cfg-dump; read-only: '*IDN?' and 'CFG?NN' only) ----------
+  const CFG_CHUNKS = 256, CFG_CHUNK = 16;
+  const cfgCommand = n => 'CFG?' + n.toString(16).toUpperCase().padStart(2, '0');
+
+  // 16 bytes of chunk n from any text that contains its reply, or null (missing, other chunk, bad sum)
+  function parseCfgReply(text, n) {
+    const re = /CFG,([0-9A-F]{2}),([0-9A-F]{32}),([0-9A-F]{2})/g;
+    for (let m; (m = re.exec(text));) {
+      if (parseInt(m[1], 16) !== n) continue;
+      const bytes = Uint8Array.from(m[2].match(/../g), h => parseInt(h, 16));
+      if (bytes.reduce((a, b) => (a + b) & 0xff, 0) === parseInt(m[3], 16)) return bytes;
+    }
+    return null;
+  }
+
+  function crc32(bytes) {
+    let c = ~0;
+    for (const b of bytes) {
+      c ^= b;
+      for (let k = 0; k < 8; k++) c = (c >>> 1) ^ (0xedb88320 & -(c & 1));
+    }
+    return ~c >>> 0;
+  }
+
+  // ask(cmd) -> Promise<text received after sending cmd>; reads the 4 KB block twice and compares
+  async function dumpConfig(ask, onProgress = () => {}, retries = 3) {
+    const idn = await ask('*IDN?');
+    if (!/2D15P/.test(idn) || !/V2\.7\.0\.7/.test(idn)) throw new Error(`unexpected device: ${idn} (need 2D15P V2.7.0.7)`);
+    const pass = async k => {
+      const block = new Uint8Array(CFG_CHUNKS * CFG_CHUNK);
+      for (let n = 0; n < CFG_CHUNKS; n++) {
+        let chunk = null;
+        for (let r = 0; r < retries && !chunk; r++) {
+          const text = await ask(cfgCommand(n));
+          if (/^ERR/.test(text)) throw new Error('the device answered ERR: no cfg-dump module');
+          chunk = parseCfgReply(text, n);
+        }
+        if (!chunk) throw new Error(`chunk ${cfgCommand(n).slice(4)}: no valid reply`);
+        block.set(chunk, n * CFG_CHUNK);
+        onProgress((k * CFG_CHUNKS + n + 1) / (2 * CFG_CHUNKS));
+      }
+      return block;
+    };
+    const first = await pass(0), second = await pass(1);
+    if (first.some((b, i) => b !== second[i])) throw new Error('two passes differ; check the cable and try again');
+    return first;
+  }
+
   // [min, max] of the non-null .v values (a loop: spreading 100k+ values into Math.min throws)
   function range(points) {
     let lo = Infinity, hi = -Infinity;
@@ -126,7 +174,8 @@
     return lo === Infinity ? null : [lo, hi];
   }
 
-  const api = { FN_NAMES, parseLine, LineSplitter, gaugeScale, Stats, csvHeader, csvRow, Recorder, range, ChangeFilter };
+  const api = { FN_NAMES, parseLine, LineSplitter, gaugeScale, Stats, csvHeader, csvRow, Recorder, range, ChangeFilter,
+    cfgCommand, parseCfgReply, crc32, dumpConfig };
   if (typeof module === 'object' && module.exports) module.exports = api;
   else root.DmmCore = api;
 })(this);
