@@ -97,3 +97,9 @@ def test_build_rejects_new_flash_write_references(stock):
 def test_cave_spans_cjk_code_area():
     import build as b
     assert b.CAVE.start == 0x66600 and b.CAVE.stop == 0x6C249
+
+
+def test_assembles_hardware_divide():
+    # Cortex-M33 has udiv/sdiv; keystone needs its ARMv8 Thumb mode for them
+    [p] = resolve({'patches': [{'addr': hex(CAVE), 'cave': True, 'asm': 'udiv r0, r0, r1; bx lr'}]})
+    assert disasm(p.new, CAVE) == [('udiv', 'r0, r0, r1'), ('bx', 'lr')]
