@@ -83,3 +83,25 @@ test('recorder writes header then rows and stops on close', async () => {
   assert.equal(rec.rows, 2);
   assert.equal(closed, 1);
 });
+
+test('recorder still closes the file after a failed write', async () => {
+  const { Recorder } = require('./dmm-core.js');
+  let closed = 0, n = 0;
+  const writable = {
+    write: async () => { n += 1; if (n === 2) throw new Error('disk full'); },
+    close: async () => { closed += 1; },
+  };
+  const rec = new Recorder(writable);
+  rec.write('t1', parseLine('DMM,DCV,1.000,V,0'));
+  rec.write('t2', parseLine('DMM,DCV,2.000,V,0'));
+  await rec.close();
+  assert.equal(closed, 1);
+  assert.equal(rec.error && rec.error.message, 'disk full');
+});
+
+test('range of many values without spreading them into a call', () => {
+  const { range } = require('./dmm-core.js');
+  const big = Array.from({ length: 300000 }, (_, i) => ({ v: i % 1000 === 0 ? null : i }));
+  assert.deepEqual(range(big), [1, 299999]);
+  assert.equal(range([{ v: null }]), null);
+});

@@ -86,21 +86,34 @@
       this.chain = writable.write(csvHeader() + '\n');
     }
     write(isoTime, reading) {
-      if (this.closed) return;
+      if (this.closed || this.error) return;
       this.rows += 1;
       const line = csvRow(isoTime, reading) + '\n';
-      this.chain = this.chain.then(() => this.writable.write(line));
+      this.chain = this.chain.then(() => this.writable.write(line))
+        .catch(e => { if (!this.error) this.error = e; });
     }
     close() {
       if (!this.closed) {
         this.closed = true;
-        this.chain = this.chain.then(() => this.writable.close());
+        // the file is committed only on close: close it even after a failed write
+        this.chain = this.chain.catch(() => {}).then(() => this.writable.close());
       }
       return this.chain;
     }
   }
 
-  const api = { FN_NAMES, parseLine, LineSplitter, gaugeScale, Stats, csvHeader, csvRow, Recorder };
+  // [min, max] of the non-null .v values (a loop: spreading 100k+ values into Math.min throws)
+  function range(points) {
+    let lo = Infinity, hi = -Infinity;
+    for (const p of points) {
+      if (p.v === null) continue;
+      if (p.v < lo) lo = p.v;
+      if (p.v > hi) hi = p.v;
+    }
+    return lo === Infinity ? null : [lo, hi];
+  }
+
+  const api = { FN_NAMES, parseLine, LineSplitter, gaugeScale, Stats, csvHeader, csvRow, Recorder, range };
   if (typeof module === 'object' && module.exports) module.exports = api;
   else root.DmmCore = api;
 })(this);
