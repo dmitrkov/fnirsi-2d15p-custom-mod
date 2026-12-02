@@ -87,3 +87,17 @@ def test_two_passes_must_match(image, monkeypatch):
     monkeypatch.setattr(cfg_dump, 'read_block', lambda port: next(passes))
     with pytest.raises(cfg_dump.DumpError, match='differ'):
         cfg_dump.dump(FakePort(image))
+
+
+class StreamingPort(FakePort):
+    """On the multimeter page with module dmm-stream the device also sends reading lines."""
+    LINE_ = b'DMM,DCV,1.000,V,0\r\n'
+
+    def write(self, data):
+        self.buf += self.LINE_
+        super().write(data)
+        self.buf += self.LINE_[:7]          # a line still being sent when the reply is read
+
+
+def test_dump_ignores_interleaved_dmm_lines(image):
+    assert cfg_dump.dump(StreamingPort(image)) == BLOCK

@@ -21,6 +21,7 @@ import zlib
 CHUNKS, CHUNK = 256, 16
 REPLY_LEN = 42
 REPLY = re.compile(rb'^CFG,([0-9A-F]{2}),([0-9A-F]{32}),([0-9A-F]{2})$')
+DMM_LINE = re.compile(rb'DMM,[^\n]*\n')   # module dmm-stream sends these on the multimeter page
 USB_ID = (0x0416, 0x50A1)
 
 
@@ -36,7 +37,7 @@ def query(port, cmd: bytes, size: int) -> bytes:
         part = port.read(size - len(data))
         if not part:
             break
-        data += part
+        data = DMM_LINE.sub(b'', data + part)     # module dmm-stream: reading lines on the DMM page
     return data
 
 
