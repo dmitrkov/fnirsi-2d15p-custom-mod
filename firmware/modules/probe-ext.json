@@ -1,0 +1,198 @@
+{
+  "name": "probe-ext",
+  "description": "Wishes 7 and 8: per-channel display modes x20 and current clamps 100/10/1 mV/A (amps), in RAM 0x2000FF18 (CH1) / 0x2000FF19 (CH2), lost at power-off; the stock probe field S+0x106 is never written. Scaling: every probe exponent (measurements, cursors, trigger level) becomes stock exponent - stock probe + ours (log10(20); 1, 2, 3), V unit strings become A in clamp modes, channel plates show our probe and V/div labels. Mode 0 is stock. Map: tests/test_probe_map.py.",
+  "patches": [
+    {
+      "note": "Vrms exponent @0x42F46: bl i2d -> bl 0x67200",
+      "addr": "0x42F46",
+      "find": "11 f0 02 fb",
+      "asm": "bl #0x67200"
+    },
+    {
+      "note": "Avg exponent @0x430A8: bl i2d -> bl 0x67200",
+      "addr": "0x430A8",
+      "find": "11 f0 51 fa",
+      "asm": "bl #0x67200"
+    },
+    {
+      "note": "Vpp exponent @0x431C8: bl i2d -> bl 0x67200",
+      "addr": "0x431C8",
+      "find": "11 f0 c1 f9",
+      "asm": "bl #0x67200"
+    },
+    {
+      "note": "Vmax exponent @0x432F0: bl i2d -> bl 0x67200",
+      "addr": "0x432F0",
+      "find": "11 f0 2d f9",
+      "asm": "bl #0x67200"
+    },
+    {
+      "note": "Vmin exponent @0x4341C: bl i2d -> bl 0x67200",
+      "addr": "0x4341C",
+      "find": "11 f0 97 f8",
+      "asm": "bl #0x67200"
+    },
+    {
+      "note": "Y1 exponent @0x20020: bl i2d -> bl 0x67210",
+      "addr": "0x20020",
+      "find": "34 f0 95 fa",
+      "asm": "bl #0x67210"
+    },
+    {
+      "note": "Y2 exponent @0x2013A: bl i2d -> bl 0x67210",
+      "addr": "0x2013A",
+      "find": "34 f0 08 fa",
+      "asm": "bl #0x67210"
+    },
+    {
+      "note": "dY exponent @0x20248: bl i2d -> bl 0x67210",
+      "addr": "0x20248",
+      "find": "34 f0 81 f9",
+      "asm": "bl #0x67210"
+    },
+    {
+      "note": "trigger exponent @0x1F506: bl i2d -> bl 0x67210",
+      "addr": "0x1F506",
+      "find": "35 f0 22 f8",
+      "asm": "bl #0x67210"
+    },
+    {
+      "note": "measurement unit @0x1FA88: ldr.w r3,[r0,r7,lsl #2] -> bl meas_unit",
+      "addr": "0x1FA88",
+      "find": "50 f8 27 30",
+      "asm": "bl #0x67280"
+    },
+    {
+      "note": "measurement unit @0x1FAD2: ldr.w r3,[r0,r7,lsl #2] -> bl meas_unit",
+      "addr": "0x1FAD2",
+      "find": "50 f8 27 30",
+      "asm": "bl #0x67280"
+    },
+    {
+      "note": "measurement unit @0x1FB04: ldr.w r3,[r0,r7,lsl #2] -> bl meas_unit",
+      "addr": "0x1FB04",
+      "find": "50 f8 27 30",
+      "asm": "bl #0x67280"
+    },
+    {
+      "note": "measurement unit @0x1FB28: ldr.w r3,[r0,r7,lsl #2] -> bl meas_unit",
+      "addr": "0x1FB28",
+      "find": "50 f8 27 30",
+      "asm": "bl #0x67280"
+    },
+    {
+      "note": "cursor unit @0x20B68: ldr.w r3,[r0,r2,lsl #2] -> bl cursor_unit",
+      "addr": "0x20B68",
+      "find": "50 f8 22 30",
+      "asm": "bl #0x672c0"
+    },
+    {
+      "note": "trigger level format @0x1F580: addw r1,pc -> bl 0x67300",
+      "addr": "0x1F580",
+      "find": "0f f6 a8 61",
+      "asm": "bl #0x67300"
+    },
+    {
+      "note": "trigger level format @0x1F5AA: addw r1,pc -> bl 0x67340",
+      "addr": "0x1F5AA",
+      "find": "0f f6 88 61",
+      "asm": "bl #0x67340"
+    },
+    {
+      "note": "CH1 probe label @0x2C2F0 -> bl probe_label1",
+      "addr": "0x2C2F0",
+      "find": "51 f8 20 00",
+      "asm": "bl #0x67380"
+    },
+    {
+      "note": "CH2 probe label @0x2C4B2: movt r1,#5; ldr r0,[r1,r0] -> bl probe_label2; nop",
+      "addr": "0x2C4B2",
+      "find": "c0 f2 05 01 08 58",
+      "asm": "bl #0x673b0; nop"
+    },
+    {
+      "note": "V/div label @0x2C32A -> bl 0x673E0",
+      "addr": "0x2C32A",
+      "find": "51 f8 20 00",
+      "asm": "bl #0x673e0"
+    },
+    {
+      "note": "V/div label @0x2C4EC -> bl 0x67440",
+      "addr": "0x2C4EC",
+      "find": "51 f8 20 00",
+      "asm": "bl #0x67440"
+    },
+    {
+      "note": "probe-ext data @0x67000: exponents, label/unit pointer tables, strings",
+      "addr": "0x67000",
+      "cave": true,
+      "replace": "80 de 27 d4 04 d1 f4 3f 00 00 00 00 00 00 f0 3f 00 00 00 00 00 00 00 40 00 00 00 00 00 00 08 40 c0 70 06 00 c4 70 06 00 cc 70 06 00 d3 70 06 00 d9 70 06 00 df 70 06 00 e5 70 06 00 eb 70 06 00 ee 70 06 00 f1 70 06 00 f4 70 06 00 f8 70 06 00 fc 70 06 00 00 71 06 00 05 71 06 00 00 00 00 00 0a 71 06 00 0e 71 06 00 13 71 06 00 18 71 06 00 1d 71 06 00 23 71 06 00 29 71 06 00 2f 71 06 00 32 71 06 00 35 71 06 00 38 71 06 00 3c 71 06 00 40 71 06 00 44 71 06 00 49 71 06 00 4e 71 06 00 53 71 06 00 57 71 06 00 5b 71 06 00 5f 71 06 00 64 71 06 00 67 71 06 00 69 71 06 00 00 00 00 00 58 32 30 00 31 30 30 6d 56 2f 41 00 31 30 6d 56 2f 41 00 31 6d 56 2f 41 00 31 30 30 6d 56 00 32 30 30 6d 56 00 34 30 30 6d 56 00 31 56 00 32 56 00 34 56 00 31 30 56 00 32 30 56 00 34 30 56 00 31 30 30 56 00 32 30 30 56 00 35 6d 41 00 31 30 6d 41 00 32 30 6d 41 00 35 30 6d 41 00 31 30 30 6d 41 00 32 30 30 6d 41 00 35 30 30 6d 41 00 31 41 00 32 41 00 35 41 00 31 30 41 00 32 30 41 00 35 30 41 00 31 30 30 41 00 32 30 30 41 00 35 30 30 41 00 31 4b 41 00 32 4b 41 00 35 4b 41 00 31 30 4b 41 00 6d 41 00 41 00 4b 41 00 25 2e 32 66 6d 41 00 25 2e 32 66 41 00 00 00 00"
+    },
+    {
+      "note": "exp_meas @0x67200: measurement exponent: r0 = stock probe, r1 = 2*ch",
+      "addr": "0x67200",
+      "cave": true,
+      "asm": "lsrs r2, r1, #1; b #0x67220"
+    },
+    {
+      "note": "exp_active @0x67210: cursor / trigger exponent: r0 = stock exponent, channel = S[4]",
+      "addr": "0x67210",
+      "cave": true,
+      "asm": "movw r2, #0x19c; movt r2, #0x2000; ldrb r2, [r2]; b #0x67220"
+    },
+    {
+      "note": "exp_common @0x67220: r0 = stock exponent, r2 = ch -> double (stock - probe + ours), or i2d when mode 0",
+      "addr": "0x67220",
+      "cave": true,
+      "asm": "push {r4, lr}; movw r3, #0xff18; movt r3, #0x2000; ldrb r4, [r3, r2]; cmp r4, #0; bne ours; pop {r4, lr}; b #0x5454e; ours: movw r3, #0x29e; movt r3, #0x2000; ldrb r3, [r3]; lsls r2, r2, #1; lsr.w r3, r3, r2; and r3, r3, #3; subs r0, r0, r3; bl #0x5454e; movw r3, #0x6ff8; movt r3, #0x6; add.w r3, r3, r4, lsl #3; ldrd r2, r3, [r3]; bl #0x53ff0; pop {r4, pc}"
+    },
+    {
+      "note": "meas_unit @0x67280: measurement unit string: r0 = table, r7 = index, r8 = ch -> r3",
+      "addr": "0x67280",
+      "cave": true,
+      "asm": "movw ip, #0xff18; movt ip, #0x2000; ldrb.w ip, [ip, r8]; cmp.w ip, #2; blo stk; cmp r7, #8; blo stk; movw r3, #0x7090; movt r3, #0x6; ldr.w r3, [r3, r7, lsl #2]; bx lr; stk: ldr.w r3, [r0, r7, lsl #2]; bx lr"
+    },
+    {
+      "note": "cursor_unit @0x672C0: cursor unit string: r0 = table, r2 = index, sb = slot (Y: 3..5), r5 = S -> r3",
+      "addr": "0x672C0",
+      "cave": true,
+      "asm": "ldrb r3, [r5, #4]; movw ip, #0xff18; movt ip, #0x2000; ldrb.w ip, [ip, r3]; cmp.w ip, #2; blo stk; cmp.w sb, #3; blo stk; cmp r2, #8; blo stk; movw r3, #0x7090; movt r3, #0x6; ldr.w r3, [r3, r2, lsl #2]; bx lr; stk: ldr.w r3, [r0, r2, lsl #2]; bx lr"
+    },
+    {
+      "note": "trig_mv @0x67300: trigger level format -> r1 (stock 0x2042C)",
+      "addr": "0x67300",
+      "cave": true,
+      "asm": "movw ip, #0x19c; movt ip, #0x2000; ldrb.w ip, [ip]; movw r1, #0xff18; movt r1, #0x2000; ldrb.w ip, [r1, ip]; cmp.w ip, #2; blo stk; movw r1, #0x716c; movt r1, #0x6; bx lr; stk: movw r1, #0x42c; movt r1, #0x2; bx lr"
+    },
+    {
+      "note": "trig_v @0x67340: trigger level format -> r1 (stock 0x20434)",
+      "addr": "0x67340",
+      "cave": true,
+      "asm": "movw ip, #0x19c; movt ip, #0x2000; ldrb.w ip, [ip]; movw r1, #0xff18; movt r1, #0x2000; ldrb.w ip, [r1, ip]; cmp.w ip, #2; blo stk; movw r1, #0x7173; movt r1, #0x6; bx lr; stk: movw r1, #0x434; movt r1, #0x2; bx lr"
+    },
+    {
+      "note": "probe_label1 @0x67380: CH1 probe label: r1 = 0x5A240, r0 = probe -> r0",
+      "addr": "0x67380",
+      "cave": true,
+      "asm": "movw ip, #0xff18; movt ip, #0x2000; ldrb.w ip, [ip]; cmp.w ip, #0; bne ours; ldr.w r0, [r1, r0, lsl #2]; bx lr; ours: movw r1, #0x701c; movt r1, #0x6; ldr.w r0, [r1, ip, lsl #2]; bx lr"
+    },
+    {
+      "note": "probe_label2 @0x673B0: CH2 probe label (replaces movt r1,#5; ldr r0,[r1,r0]): r0 = probe*4 -> r0",
+      "addr": "0x673B0",
+      "cave": true,
+      "asm": "movw ip, #0xff19; movt ip, #0x2000; ldrb.w ip, [ip]; cmp.w ip, #0; bne ours; movt r1, #5; ldr r0, [r1, r0]; bx lr; ours: movw r1, #0x701c; movt r1, #0x6; ldr.w r0, [r1, ip, lsl #2]; bx lr"
+    },
+    {
+      "note": "vdiv_label1 @0x673E0: CH1 V/div label: r1 = 0x5A24C, r0 = stock index -> r0",
+      "addr": "0x673E0",
+      "cave": true,
+      "asm": "movw ip, #0xff18; movt ip, #0x2000; ldrb.w ip, [ip]; cmp.w ip, #0; bne ours; ldr.w r0, [r1, r0, lsl #2]; bx lr; ours: movw r1, #0x1c4; movt r1, #0x2000; ldrb r0, [r1]; and r0, r0, #0xf; cmp.w ip, #1; bne amp; movw r1, #0x7030; movt r1, #0x6; ldr.w r0, [r1, r0, lsl #2]; bx lr; amp: sub.w ip, ip, #1; add.w ip, ip, ip, lsl #1; add r0, ip; movw r1, #0x7060; movt r1, #0x6; ldr.w r0, [r1, r0, lsl #2]; bx lr"
+    },
+    {
+      "note": "vdiv_label2 @0x67440: CH2 V/div label: r1 = 0x5A24C, r0 = stock index -> r0",
+      "addr": "0x67440",
+      "cave": true,
+      "asm": "movw ip, #0xff19; movt ip, #0x2000; ldrb.w ip, [ip]; cmp.w ip, #0; bne ours; ldr.w r0, [r1, r0, lsl #2]; bx lr; ours: movw r1, #0x1c4; movt r1, #0x2000; ldrb r0, [r1]; lsrs r0, r0, #4; cmp.w ip, #1; bne amp; movw r1, #0x7030; movt r1, #0x6; ldr.w r0, [r1, r0, lsl #2]; bx lr; amp: sub.w ip, ip, #1; add.w ip, ip, ip, lsl #1; add r0, ip; movw r1, #0x7060; movt r1, #0x6; ldr.w r0, [r1, r0, lsl #2]; bx lr"
+    }
+  ]
+}
