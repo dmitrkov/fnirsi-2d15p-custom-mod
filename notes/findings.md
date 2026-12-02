@@ -273,3 +273,15 @@ Addresses are MCU addresses (file offset + 0x11000). Stock V2.7.0.7, CRC32 B43E8
   dispatch 0x55418[id]; handlers 0x49C04/0x49C40/0x49C88. Other panels are up to 0xF1 high.
 - Free RAM bytes (not saved, never addressed): S+0x113, S+0x3C4..0x3CF; probe-ext uses 0x2000FF18/19
   (our region above the main stack).
+
+## 2026-12-02 — stage 6 on the device (CRC32 11E389D0)
+
+- Flash via USB Sharing (copied by the PC, SHA-256 checked) -> boots into the multimeter.
+- lang-en: top menu in 2 rows 'Horiz. Vertical Trigger Display Measure Cursor Math / X-Y Pictures
+  Calibration USB Drive Key Test Settings'; About 'Version (mod 1.0)V2.7.0.7'.
+- battery-pct: '100%' in yellow while on USB (charging).
+- dmm-diode: open probes 'OL' without the dot; shorted probes beep continuously.
+- dmm-stream + dmm-panel: Connected (COM8), Resistance / 'OL MΩ', scale, MIN/MAX/AVG, chart and CSV
+  recording work. The needle was invisible: an SVG glow filter on a vertical line (zero-width bbox)
+  -> filterUnits="userSpaceOnUse"; labels moved outside the ticks. The device sends a line every
+  loop pass (~100 lines/s, CSV ~1000 rows per 10 s, mostly repeated values).
