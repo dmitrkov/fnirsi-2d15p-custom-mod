@@ -149,10 +149,10 @@
         let chunk = null;
         for (let r = 0; r < retries && !chunk; r++) {
           const text = await ask(cfgCommand(n));
-          if (/^ERR/.test(text)) throw new Error('the device answered ERR: no cfg-dump module');
+          if (/^ERR/.test(text)) throw new Error(`${cfgCommand(n)} -> ${JSON.stringify(text.slice(0, 60))} (ERR: unknown command)`);
           chunk = parseCfgReply(text, n);
         }
-        if (!chunk) throw new Error(`chunk ${cfgCommand(n).slice(4)}: no valid reply`);
+        if (!chunk) throw new Error(`${cfgCommand(n)}: no valid reply`);
         block.set(chunk, n * CFG_CHUNK);
         onProgress((k * CFG_CHUNKS + n + 1) / (2 * CFG_CHUNKS));
       }
