@@ -322,3 +322,12 @@ Addresses are MCU addresses (file offset + 0x11000). Stock V2.7.0.7, CRC32 B43E8
 - HOLD: the packet task skips whole packets while S+0x470 != 0 (0x43A1C), so no live reading
   exists in RAM during HOLD. Owner decision 2026-12-03: the red colour follows the shown (held)
   reading; the limit is written in the README.
+
+## 2026-12-03 — stage 7 on the device (CRC32 EBBED6D7)
+
+- Image firmware/work/stage7/2D15P_V2.7.0.7_260826.bin, 1203945 B, CRC32 EBBED6D7, SHA-256
+  63d1fb05...c9f077, HEAD 754b61b (branch issue-2-dmm-danger, clean). Copied by the PC to
+  'E:/Upgrade file' (SHA-256 checked), ejected, power-cycled -> boots into the multimeter.
+- dmm-danger: AC 0.0435 V white; mains 229.2 V AC red (reading and 'V'), '50 Hz' white;
+  DC 15.019 V white; DC 60.94 V red (reading and 'V'). MIN/MAX, title, HOLD key label: stock.
+  Issue #2 confirmed on the device.
