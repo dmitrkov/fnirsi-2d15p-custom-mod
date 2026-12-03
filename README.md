@@ -25,7 +25,7 @@ All features are tested in an emulator and on the device.
 
 | Feature | Module |
 |---|---|
-| Short press of the power key = Back (multimeter or generator to the scope, closes an open panel) | `power-back` |
+| Short press of the power key = Back (multimeter or generator to the scope, closes an open panel; the scope without a panel goes to the multimeter) | `power-back` |
 | DDS key: short press = multimeter, long press = generator, again = scope | `dds-key` |
 | The device starts in the multimeter | `boot-dmm` |
 | The multimeter remembers its last function after power-off | `dmm-remember` (needs `probe-ext`) |
