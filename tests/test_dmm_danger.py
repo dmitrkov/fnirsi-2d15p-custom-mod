@@ -188,6 +188,99 @@ def test_no_saved_field_is_written(image, stock):
     assert saved_writes(m.emu, saved) == []
 
 
+CLIP, BUF = 0x20000FE0, 0x20020000                  # clip struct of the line function 0x2E818: x, y, w, h, buffer
+WX, WY, WW, WH = 10, 45, 460, 97                    # widget 16
+ICON_SITE, ICON_STOCK = 0x26AF4, bytes.fromhex('07 b0 f0 bd')   # add sp, #0x1c; pop {r4-r7, pc}
+BACKGROUND = 0x1234                                 # any colour the icon does not use
+ART_COLOURS = {'Y': 0xFFE0, 'B': 0x0000}
+
+
+class Screen(Meter):
+    """A Meter whose widget draws into a real 460x97 RGB565 buffer (the line function 0x2E818 runs)."""
+
+    def __init__(self, img):
+        super().__init__(img)
+        for i, v in enumerate((WX, WY, WW, WH, BUF)):
+            self.emu.write_u32(CLIP + 4 * i, v)
+
+    def pixels(self, *args, **kwargs):
+        """Draw and return {(x, y): colour} of every pixel that is not the background."""
+        self.emu.uc.mem_write(BUF, BACKGROUND.to_bytes(2, 'little') * (WW * WH))
+        self.draw(*args, **kwargs)
+        raw = bytes(self.emu.uc.mem_read(BUF, 2 * WW * WH))
+        out = {}
+        for i in range(WW * WH):
+            c = int.from_bytes(raw[2 * i:2 * i + 2], 'little')
+            if c != BACKGROUND:
+                out[(WX + i % WW, WY + i // WW)] = c
+        return out
+
+
+def art_pixels():
+    from gen_danger_icon import ART, ICON_X, ICON_Y
+    return {(ICON_X + x, ICON_Y + y): ART_COLOURS[ch]
+            for y, row in enumerate(ART) for x, ch in enumerate(row) if ch != '.'}
+
+
+def test_icon_art_is_a_31x28_triangle_inside_the_widget():
+    from gen_danger_icon import ART, ICON_X, ICON_Y
+    assert len(ART) == 28 and {len(r) for r in ART} == {31}
+    assert ART[0].strip('.') == 'Y' and ART[-1] == 'Y' * 31          # apex and full base
+    assert set(''.join(ART)) == {'.', 'Y', 'B'}
+    assert WX <= ICON_X and ICON_X + 31 <= 0x36                     # left of the reading box (x 0x36)
+    assert 79 <= ICON_Y and ICON_Y + 28 <= WY + WH                  # below 'REL' (12,46), inside the widget
+
+
+def test_icon_hook_replaces_the_stock_tail(image, stock):
+    from capstone import CS_ARCH_ARM, CS_MODE_MCLASS, CS_MODE_THUMB, Cs
+    off = ICON_SITE - 0x11000
+    assert stock[off:off + 4] == ICON_STOCK
+    [ins] = Cs(CS_ARCH_ARM, CS_MODE_THUMB | CS_MODE_MCLASS).disasm(image[off:off + 4], ICON_SITE)
+    assert ins.mnemonic == 'b.w' and 0x66600 <= int(ins.op_str[1:], 16) < 0x6C249
+
+
+def test_icon_matches_the_art(image):
+    assert Screen(image).pixels(35.0, AC) == art_pixels()           # texts are stubbed: only the icon draws
+
+
+@pytest.mark.parametrize('kwargs', [{'volts': 5.0, 'acdc': DC}, {'volts': 29.9, 'acdc': AC},
+                                    {'volts': 100.0, 'acdc': AC, 'func': OHM}])
+def test_no_icon_when_white(image, kwargs):
+    assert Screen(image).pixels(**kwargs) == {}
+
+
+def test_icon_follows_the_hysteresis(image):
+    s = Screen(image)
+    assert s.pixels(30.0, AC) == art_pixels()
+    assert s.pixels(29.0, AC) == art_pixels()                     # red band: icon stays
+    assert s.pixels(28.0, AC) == {}
+    assert s.pixels(29.0, AC) == {}
+
+
+def test_icon_goes_with_the_state_in_other_functions(image):
+    s = Screen(image)
+    assert s.pixels(35.0, AC) == art_pixels()
+    assert s.pixels(35.0, AC, func=OHM) == {}
+
+
+def test_icon_on_overload(image):
+    assert Screen(image).pixels(0.0, AC, token=OL) == art_pixels()
+
+
+def test_icon_with_rel(image_rel):
+    s = Screen(image_rel)
+    for addr, v in ((REL_FLAG, 1), (REL_FUNC, VOLT), (REL_UNIT, V)):
+        s.emu.write_u8(addr, v)
+    s.emu.write_u32(REL_OFFSET, f32(34.0))
+    assert s.pixels(35.0, AC) == art_pixels()
+
+
+def test_icon_draw_writes_no_saved_field(image, stock):
+    s = Screen(image)
+    s.pixels(35.0, AC)
+    assert saved_writes(s.emu, saved_fields(stock)) == []
+
+
 def test_text_calls_get_an_8_byte_aligned_stack(image):
     m = Meter(image)
     sps = []

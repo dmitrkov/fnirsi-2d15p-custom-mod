@@ -32,7 +32,7 @@ All features are tested in an emulator and on the device.
 | Multimeter: the large knob selects the function, its press toggles AC/DC | `knobs` |
 | Multimeter: relative mode REL (long press of Run) | `rel` (code by giray) |
 | Multimeter: beep in diode mode below 0.05 V, "OL" instead of ".OL" | `dmm-diode` |
-| Multimeter: the reading and its unit are red at a dangerous voltage (>= 30 V AC / 60 V DC, and "OL" in volts) | `dmm-danger` |
+| Multimeter: the reading and its unit are red at a dangerous voltage (>= 30 V AC / 60 V DC, and "OL" in volts), with a yellow high-voltage sign left of the reading | `dmm-danger` |
 | Scope: x20 probe and current clamps 100/10/1 mV/A with readouts in amps (Vertical panel) | `probe-ext` |
 | Generator: one knob per parameter (frequency with a selectable step, amplitude, duty) | `knobs` |
 | Battery in percent instead of the icon | `battery-pct` + `ram-init` |
@@ -43,8 +43,8 @@ All features are tested in an emulator and on the device.
 The probe modes x20 and clamps are kept only until power-off. After power-on the channel uses its
 saved stock probe X1, X10 or X100.
 
-The red reading (`dmm-danger`) is a hint, not a safety function. A white reading does not mean that
-the probes are safe:
+The red reading and the high-voltage sign (`dmm-danger`) are a hint, not a safety function. A white
+reading without the sign does not mean that the probes are safe:
 
 - The colour follows the reading on the screen. While HOLD is on, the device does not read the
   meter chip, so the held reading keeps its colour whatever voltage is on the probes.

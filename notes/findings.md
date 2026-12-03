@@ -331,3 +331,14 @@ Addresses are MCU addresses (file offset + 0x11000). Stock V2.7.0.7, CRC32 B43E8
 - dmm-danger: AC 0.0435 V white; mains 229.2 V AC red (reading and 'V'), '50 Hz' white;
   DC 15.019 V white; DC 60.94 V red (reading and 'V'). MIN/MAX, title, HOLD key label: stock.
   Issue #2 confirmed on the device.
+
+## 2026-12-03 — line function and the widget clip (for the high-voltage icon of dmm-danger)
+
+- 0x2E818(x0, y0, x1, y1, [sp] colour): Bresenham line, both ends included. It clips every pixel to
+  the struct at 0x20000FE0 (u32 x, y, w, h; +0x10 buffer pointer) and stores RGB565 at
+  buf[(y - cy) * w + (x - cx)]. 0x2FB14 (rounded rect) draws its border with it. In the emulator a
+  real buffer in RAM + the struct are enough to render a widget.
+- Widget 16 draw 0x269E4 ends 'add sp, #0x1c; pop {r4-r7, pc}' at 0x26AF4 (after the unit text, the
+  call at 0x26AF0 belongs to rel): a hook here draws over the fresh widget background.
+- Power key on the scope: the scope without a panel (S+0xE34 == 0) now goes to the multimeter by the
+  stock entry 0x49924 (as dds_short on page 2).
