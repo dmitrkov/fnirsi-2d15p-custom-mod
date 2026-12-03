@@ -1,7 +1,8 @@
 """Module power-back (wish 1): a short press of the power key acts as Back.
 
 Multimeter and generator -> scope; scope with a panel open (+0xE34 != 0) ->
-close it, the way the stock panel keys do; everything else -> nothing.
+close it, the way the stock panel keys do; scope without a panel -> multimeter
+(the stock entry 0x49924, as module dds-key); everything else -> nothing.
 Ignored for the first 2000 ms after the scheduler starts: the key scan may
 report the press that switched the device on as a short press.
 """
@@ -19,7 +20,7 @@ from saved_fields import saved_fields
 STRUCT = 0x20000198
 PAGE, PANEL = STRUCT + 0xE33, STRUCT + 0xE34
 TICKS = 0x20003808                     # FreeRTOS xTickCount, 1 kHz
-ENTER_SCOPE, REDRAW = 0x472D0, 0x4BEB8
+ENTER_SCOPE, ENTER_DMM, REDRAW = 0x472D0, 0x49924, 0x4BEB8
 RAW_POWER = 0
 SHORT_IDS, LONG_IDS, HANDLERS = 0x5535C, 0x5537A, 0x55398
 
@@ -38,6 +39,7 @@ def press(img, page, panel=0, ticks=60_000):
     emu.write_u8(PANEL, panel)
     emu.write_u32(TICKS, ticks)
     emu.stub(ENTER_SCOPE)
+    emu.stub(ENTER_DMM)
     result = emu.call(func, stop_at={REDRAW})
     return [a for a, _ in emu.calls], result.stopped_at, emu
 
@@ -62,8 +64,12 @@ def test_scope_with_panel_open_closes_it(image):
     assert emu.read_u8(PANEL) == 0
 
 
-def test_scope_without_panel_does_nothing(image):
-    assert press(image, 2, panel=0)[:2] == ([], None)
+def test_scope_without_panel_goes_to_multimeter(image):
+    assert press(image, 2, panel=0)[:2] == ([ENTER_DMM], None)
+
+
+def test_scope_ignored_right_after_boot(image):
+    assert press(image, 2, panel=0, ticks=1999)[:2] == ([], None)
 
 
 @pytest.mark.parametrize('page', [4, 5, 6, 7])
