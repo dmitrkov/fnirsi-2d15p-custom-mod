@@ -304,3 +304,30 @@ Addresses are MCU addresses (file offset + 0x11000). Stock V2.7.0.7, CRC32 B43E8
   calibration tables S+0x138..0x3B9.
 - Regression on stage 6 (06A37136): DDS, Back, knobs (DMM function, AC/DC press, generator), REL — OK.
   Stage 6 confirmed on the device.
+
+## 2026-12-03 — big DMM reading draw (for module dmm-danger, issue #2)
+
+- Widget 16 (table entry 0x59E2C, 10,45 460x97) draw fn 0x269E4. One colour r6 = 0xFFFF goes in [sp+8]
+  to 0x1984C for three texts: reading (0x36,0x28) at 0x26A66 (token string 0x5A3C4[S+0x469 - 1] or
+  '%.*f' of S+0x464 with S+0x468 decimals; font 0x20001194), frequency '%d Hz' of S+0x46E (0x190,0x2D,
+  16 px) at 0x26AC2, unit 0x5A3E8[S+0x46C] (0x190,0x6F; font 0x20001164) at 0x26AF0 (args by
+  'stm.w sp,{r0,r1,r6}' at 0x26AE0). All three reuse the same [sp+8] slot.
+- Frequency shown when S+0x46A == 2 and (S+0x460 == 1, or S+0x460 == 0 with S+0x462 == 1).
+- 0x142C8 (after each packet) maps the user function S+0x460 to the chip function S+0x461 (1 DCV,
+  2 ACV, 3 RES, 4 CONT, 5 DIODE, 7 CAP, 8/9 DC/AC mA, 10/11 DC/AC A, 16 AUTO) and the unit S+0x46C
+  (0 mV, 1 V, 2..4 Ohm/k/M, 9..12 nF..F, 13..15 uA/mA/A). V: S+0x461 = S+0x46A == 1 ? DCV : ACV
+  (0x14322). Auto: S+0x462 = detected kind (1 voltage; 0x14ADE: S+0x46A 2 -> ACV, 1 -> DCV).
+- Unit table 0x5A3E8: mV V Ohm kOhm MOhm nH uH mH H nF uF mF F uA mA A degC degF Hz kHz. Token
+  table 0x5A3C4: 1 AUTO, 2 .OL, 3 ' ', 4 CAL, 5 PAS, 6..9 Er1 Er2 Er3 ErC.
+- HOLD: the packet task skips whole packets while S+0x470 != 0 (0x43A1C), so no live reading
+  exists in RAM during HOLD. Owner decision 2026-12-03: the red colour follows the shown (held)
+  reading; the limit is written in the README.
+
+## 2026-12-03 — stage 7 on the device (CRC32 EBBED6D7)
+
+- Image firmware/work/stage7/2D15P_V2.7.0.7_260826.bin, 1203945 B, CRC32 EBBED6D7, SHA-256
+  63d1fb05...c9f077, HEAD 754b61b (branch issue-2-dmm-danger, clean). Copied by the PC to
+  'E:/Upgrade file' (SHA-256 checked), ejected, power-cycled -> boots into the multimeter.
+- dmm-danger: AC 0.0435 V white; mains 229.2 V AC red (reading and 'V'), '50 Hz' white;
+  DC 15.019 V white; DC 60.94 V red (reading and 'V'). MIN/MAX, title, HOLD key label: stock.
+  Issue #2 confirmed on the device.
