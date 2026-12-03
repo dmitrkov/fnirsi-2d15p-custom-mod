@@ -48,6 +48,8 @@ the probes are safe:
 
 - The colour follows the reading on the screen. While HOLD is on, the device does not read the
   meter chip, so the held reading keeps its colour whatever voltage is on the probes.
+- The colour depends on the correct AC/DC mode. In the wrong mode (a DC voltage in AC, an AC
+  voltage in DC) the reading is close to 0 and stays white.
 - Red turns off only below 28.5 V AC / 57 V DC. After you leave the multimeter page and come back,
   a reading between these levels and the threshold can still be red.
 

@@ -9,7 +9,7 @@ Voltage = the stock test of 0x269E4 for the frequency: function S+0x460 == 1 (V)
 detected kind S+0x462 == 1 (0x14ADE). S+0x46A: 1 = DC, 2 = AC (0x14322, 0x14ADE). Reading S+0x464 (float,
 raw: rel subtracts its offset only in a register), unit S+0x46C (0 mV, 1 V), token S+0x469 (2 = OL).
 
-Thresholds (IEC 61010 hazardous live, issue #2): red at |U| >= 30 V AC / 60 V DC, off below 28.5 / 57 V.
+Thresholds of issue #2: red at |U| >= 30 V AC / 60 V DC, off below 28.5 / 57 V.
 """
 import pytest
 from unicorn import UC_HOOK_CODE
@@ -93,6 +93,16 @@ def test_threshold(image, volts, acdc, colour):
 
 def test_millivolts_are_below_the_threshold(image):
     assert Meter(image).colour(999.0, AC, unit=MV) == WHITE
+
+
+@pytest.mark.parametrize('mv,colour', [(29990.0, WHITE), (30000.0, RED), (-30000.0, RED)])
+def test_millivolts_scale_to_volts(image, mv, colour):
+    assert Meter(image).colour(mv, AC, unit=MV) == colour
+
+
+@pytest.mark.parametrize('acdc', [0, 3])
+def test_unknown_acdc_uses_the_ac_thresholds(image, acdc):
+    assert Meter(image).colour(30.0, acdc) == RED
 
 
 @pytest.mark.parametrize('acdc,band,below', [(AC, 29.0, 28.4), (DC, 58.0, 56.9)])
