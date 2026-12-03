@@ -342,3 +342,13 @@ Addresses are MCU addresses (file offset + 0x11000). Stock V2.7.0.7, CRC32 B43E8
   call at 0x26AF0 belongs to rel): a hook here draws over the fresh widget background.
 - Power key on the scope: the scope without a panel (S+0xE34 == 0) now goes to the multimeter by the
   stock entry 0x49924 (as dds_short on page 2).
+
+## 2026-12-03 — stage 8 on the device (CRC32 9F2B5B50)
+
+- Image firmware/work/stage8/2D15P_V2.7.0.7_260826.bin, 1203945 B, CRC32 9F2B5B50, SHA-256
+  83526bc8...4763f4ec, HEAD 2d26019 (branch danger-icon-power-dmm, clean). Copied by the PC to
+  'E:/Upgrade file' (SHA-256 checked), ejected, power-cycled -> boots into the multimeter.
+- High-voltage icon: -60.96 V DC and 229.0 V AC -> red reading and 'V', the yellow triangle with the
+  bolt left of the reading, no artefacts; '50 Hz' white. Probes out -> white reading, icon gone.
+- Power key: multimeter -> scope; scope without a panel -> multimeter; scope with Menu open -> Menu
+  closes, the scope stays. Stage 8 confirmed on the device.

@@ -12,9 +12,11 @@
 - **Публічний репозиторій:** https://github.com/dmitrkov/fnirsi-2d15p-custom-mod (remote `origin`,
   гілка `master`; README англійською, український — `README.uk.md`). Пушити лише на прохання власника.
   Публічні також: адреса автора в комітах і бекапи налаштувань у `backup/` (власник знає).
-- **На приладі зараз (2026-12-03):** `firmware/work/stage7/2D15P_V2.7.0.7_260826.bin`, CRC32 `EBBED6D7`
-  = stage 6 + `dmm-danger` (issue #2; гілка `issue-2-dmm-danger`; `mod-stage7.bps` поруч; перезбирається з
-  `firmware/modules/*.json`). Попередня робоча — stage 6, CRC32 `06A37136`.
+- **На приладі зараз (2026-12-03):** `firmware/work/stage8/2D15P_V2.7.0.7_260826.bin`, CRC32 `9F2B5B50`
+  = stage 7 + знак високої напруги біля червоного показання + живлення на осцилографі без панелі →
+  мультиметр (гілка `danger-icon-power-dmm`; дизайн і план — `docs/superpowers/*/2026-12-03-danger-icon-power-dmm*`;
+  `mod-stage8.bps` поруч; перезбирається з `firmware/modules/*.json`). Перевірено на приладі.
+  Попередні робочі — stage 7 `EBBED6D7` (= stage 6 + `dmm-danger`, issue #2), stage 6 `06A37136`.
 - Бекапи блоку налаштувань (у git): `backup/`
   - `2D15P-config-20261202-a.bin` / `-b.bin` — до моду (образ лише з дампом), CRC32 `CF8B2431`;
   - `2D15P-config-20261202-after-mod.bin` — після тестів, CRC32 `02727133`; відрізняється 3 байтами
@@ -27,13 +29,13 @@
 |---|---|---|---|
 | `boot-dmm` | 3 | старт у мультиметрі + виправлення giray (Back після холодного старту) | ✓ |
 | `dds-key` | 2 | DDS коротке → мультиметр, довге (подія 17) → генератор, повтор → осцилограф | ✓ |
-| `power-back` | 1 | коротке живлення = Back; ігнор перші 2000 мс | ✓ |
+| `power-back` | 1 | коротке живлення = Back; осцилограф без панелі → мультиметр; ігнор перші 2000 мс; печера 0x67E00 | ✓ |
 | `rel` | 6 | REL giray 1.4.1 (довге Run) | ✓ |
 | `knobs` | 5, 9 | мультиметр: велика ручка — функція (стоп на краях), натискання — AC/DC; генератор: Vertical — частота, натискання Vertical — крок (1k/10k/100k/1M/1/10/100 Гц, «Step:»), Horizontal — амплітуда, велика — заповнення (Square) | ✓ |
 | `cfg-dump` | бекап | `CFG?NN` у COM-порті → 16 Б блоку 0x11000 (лише читання); ПК: сторінка `dmm-panel` (кнопка Backup settings) або `tools/host/cfg_dump.py` | ✓ |
 | `dmm-stream` | ПК | рядки `DMM,fn,value,unit,hold` у COM-порт на сторінці мультиметра (код giray); ПК: `tools/host/dmm-panel/` | ✓ |
 | `dmm-diode` | + | звук у режимі діода < 0,05 В (як прозвонка); «OL» замість «.OL» | ✓ |
-| `dmm-danger` | issue #2 | показання й одиниця червоні (0xF800) при ≥ 30 В AC / 60 В DC і «OL» у V/Auto-V; гістерезис 28,5 / 57 В, стан — байт 0x2000FF1A; REL не ховає реальну напругу; на HOLD колір за замороженим показанням (рішення власника 2026-12-03: так і лишити, описано в README) | ✓ |
+| `dmm-danger` | issue #2 | показання й одиниця червоні (0xF800) при ≥ 30 В AC / 60 В DC і «OL» у V/Auto-V; гістерезис 28,5 / 57 В, стан — байт 0x2000FF1A; REL не ховає реальну напругу; на HOLD колір за замороженим показанням (рішення власника 2026-12-03: так і лишити, описано в README); поки червоне — жовтий трикутник із блискавкою 31×28 у (14,79), патчі `icon` генерує `tools/gen_danger_icon.py` з ASCII-арту | ✓ |
 | `battery-pct` | + | «NN%» замість значка (крива UA 1.6, згладжування; жовте під час заряджання) | ✓ |
 | `ram-init` | — | обнуляє RAM мода 0x2000FF00..3F при старті | ✓ |
 | `dmm-remember` | 4 | функція мультиметра в бітах 4–6 S+0x106 (виняток власника 2026-12-02), відновлення + команда мікросхемі при старті; перед поверненням на заводську — Auto і вимкнути (README) | ✓ |
@@ -117,6 +119,7 @@ $P tools/build.py $S firmware/work/out/2D15P_V2.7.0.7_260826.bin firmware/module
 $P tools/bps_make.py $S firmware/work/out/2D15P_V2.7.0.7_260826.bin firmware/work/out/mod.bps
 $P tools/host/cfg_dump.py --port COM8 --out backup/<name>.bin   # бекап (лише читання; або кнопка в dmm-panel)
 $P tools/gen_probe_ext.py                           # перегенерувати firmware/modules/probe-ext.json
+$P tools/gen_danger_icon.py                         # перегенерувати патчі icon у dmm-danger.json
 $P tools/lang_build.py $S en --module firmware/modules/lang-en.json   # перегенерувати lang-en
 node --test tools/host/dmm-panel/dmm-core.test.js   # тести сторінки ПК
 ```
@@ -132,7 +135,7 @@ node --test tools/host/dmm-panel/dmm-core.test.js   # тести сторінк�
   Далекий вихід — `cmp r0, #0; bne done`. Без IT-блоків у печері.
 - Код, що читає блок 0x11000, позначати `"reads_config": true`.
 - unicorn у Windows: «access violation» у `mem_map` — нормально, faulthandler вимкнено в pytest.ini.
-- Ділянки під код: наша 0x66600..0x6C249 (зайнято до ~0x67860), giray 0x66000 (stream) і
+- Ділянки під код: наша 0x66600..0x6C249 (зайнято до 0x67C9D з дрібними проміжками, далі `power-back` 0x67E00..0x67E41; вільно з 0x67E44), giray 0x66000 (stream) і
   0x66400 (REL, 240 B). Байт RAM +0x473 (0x2000060B) — крок генератора. RAM мода 0x2000FF00..3F
   (вище стека; обнуляє `ram-init`): батарея FF00..FF11, режими щупа FF18/FF19.
 - keystone працює в режимі ARMv8 Thumb (`udiv`). Емулятор не виконує старт бібліотеки Keil:
